@@ -104,6 +104,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
 .opt-label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; justify-self: start; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .chip { flex: 1 1 auto; background: var(--night-2); border: 2px solid var(--night-3); border-radius: 12px; padding: 9px 12px; font-weight: 600; font-size: 15px; }
+.chip[aria-disabled="true"] { opacity: .5; }
 .chip[aria-pressed="true"] { border-color: var(--mint); background: var(--night-3); color: var(--mint); }
 .chip-desc { font-size: 13px; color: var(--muted); margin: -6px 0 0; justify-self: start; text-align: left; min-height: 1.3em; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -319,7 +320,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       <canvas id="im-cv" width="400" height="540" aria-label="Imbiss-Rush Küche"></canvas>
       <div class="overlay" id="im-ov"></div>
     </div>
-    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren.</p>
+    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Neue Geräte kaufst du im Laden. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren.</p>
   </div>
 </section>
 
@@ -1799,7 +1800,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
   // ---------- Imbiss-Rush ----------
   const Imbiss = (function () {
     const MODES = {
-      schicht: { name: "Schicht", desc: "Schaff das Tagesziel in 90 Sekunden. Nach jedem Tag gibt es ein Upgrade." },
+      schicht: { name: "Karriere", desc: "Spiel Level für Level, verdien Geld und kauf im Laden neue Geräte und Upgrades." },
       endlos: { name: "3 Herzen", desc: "Gäste ohne Ende. Geht jemand sauer, verlierst du ein Herz.", hearts: 3 },
       stress: { name: "Mittagsstress", desc: "Wie 3 Herzen, aber die Gäste kommen schneller und sind ungeduldiger.", hearts: 3, stress: true }
     };
@@ -1809,31 +1810,45 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       markt: { name: "Nachtmarkt", wall: "#2e2560", wall2: "#3a2f78", counter: "#5b2a55", counterTop: "#7d3a73", floor: "#15112e", steel: "#8d88b0", steelD: "#5f5a85", text: "#f4f0ff" },
       winter: { name: "Wintermarkt", wall: "#e6eef8", wall2: "#d4e1f2", counter: "#7a4b2c", counterTop: "#9c643d", floor: "#4a3a32", steel: "#cfd6e2", steelD: "#a3adbf", text: "#2b2a40" }
     };
-    const UPGRADES = {
-      grill: { name: "Turbogrill", desc: "Pattys sind 35 % schneller fertig." },
-      teller: { name: "Dritter Teller", desc: "Du kannst drei Burger gleichzeitig belegen." },
-      geduld: { name: "Gemütliche Musik", desc: "Gäste warten 25 % länger." },
-      frit: { name: "Profi-Fritteuse", desc: "Pommes sind doppelt so schnell fertig." },
-      zapf: { name: "Zweiter Zapfhahn", desc: "Zwei Getränke gleichzeitig." },
-      tip: { name: "Freundliches Lächeln", desc: "50 % mehr Trinkgeld." }
+    // Laden: Geraete schalten neue Zutaten frei, Upgrades machen es leichter
+    const SHOP = {
+      frit: { name: "Fritteuse", desc: "Damit kannst du Pommes verkaufen. Ab Level 2 bestellen Gäste Pommes.", price: 40, machine: true },
+      zapf: { name: "Zapfanlage", desc: "Damit kannst du Soda verkaufen. Ab Level 3 bestellen Gäste Getränke.", price: 60, machine: true },
+      sauce: { name: "Soßenstation", desc: "Damit kannst du Soße auf Burger machen. Ab Level 4 wollen Gäste Soße.", price: 50, machine: true },
+      teller: { name: "Dritter Teller", desc: "Drei Burger gleichzeitig belegen.", price: 70 },
+      grill: { name: "Turbogrill", desc: "Pattys sind 35 % schneller fertig.", price: 80 },
+      geduld: { name: "Gemütliche Musik", desc: "Gäste warten 25 % länger.", price: 60 },
+      frit2: { name: "Profi-Fritteuse", desc: "Pommes doppelt so schnell.", price: 90, needs: "frit" },
+      zapf2: { name: "Zweiter Zapfhahn", desc: "Zwei Getränke gleichzeitig.", price: 90, needs: "zapf" },
+      tip: { name: "Freundliches Lächeln", desc: "50 % mehr Trinkgeld.", price: 100 }
     };
+    // Was jedes Level neu bringt
+    const NEEDS = { 2: "frit", 3: "zapf", 4: "sauce" };
+    const MAXLV = 12;
     const FACES = ["#f2c6a0", "#d9a37a", "#a8714f", "#7a4b33", "#f5d5b8"];
     const SHIRTS = ["#ff4f79", "#2de2c5", "#8f7bff", "#ffd23f", "#5ed36b", "#4fd1ff", "#ff9a3d"];
     const cv = document.getElementById("im-cv"), ctx = cv.getContext("2d"), ov = document.getElementById("im-ov");
     const el = id => document.getElementById(id), btnPause = el("im-pause");
     let mode = store.get("imb_mode", "schicht"); if (!MODES[mode]) mode = "schicht";
     let theme = store.get("imb_theme", "imbiss"); if (!THEMES[theme]) theme = "imbiss";
-    let day = store.get("imb_day", 1), ups = store.get("imb_ups", {});
+    let ups = store.get("imb_ups2", {}), money = store.get("imb_money", 0), stars = store.get("imb_stars", {}), pname = store.get("imb_name", "");
+    let day = Math.min(MAXLV, unlocked());
+    function unlocked() { let n = 1; while (stars[n] && n < MAXLV) n++; return n; }
+    function saveCareer() { store.set("imb_ups2", ups); store.set("imb_money", money); store.set("imb_stars", stars); }
+    const career = () => mode === "schicht";
+    // Geraete im Karrieremodus nur, wenn gekauft; in den anderen Modi ist alles da, Upgrades nicht
+    function has(k) { if (career()) return !!ups[k]; return !!(SHOP[k] && SHOP[k].machine); }
+    function canSell(k) { return career() ? has(k) && day >= ({ frit: 2, zapf: 3, sauce: 4 })[k] : level() >= ({ frit: 2, zapf: 3, sauce: 3 })[k]; }
     let W = 400, H = 540, state = "menu", raf = null, lastT = 0, T0 = 0;
     let coins, dayCoins, hearts, timeLeft, grill, fryer, drinks, plates, active, guests, spawnIn, served, angry, pops, hits, elapsed, wig = null;
 
-    const has = k => !!ups[k];
     function best() { return store.get("imb_best_" + mode, 0); }
     function goal() { return 35 + day * 15; }
+    function starsFor(v) { const g = goal(); return v >= g * 1.6 ? 3 : v >= g * 1.3 ? 2 : v >= g ? 1 : 0; }
     function updateHud() {
       el("im-coins").textContent = (mode === "schicht" ? dayCoins : coins) + " €";
       if (mode === "schicht") {
-        el("im-mid-label").textContent = "Tag " + day; el("im-mid").textContent = Math.ceil(Math.max(0, timeLeft)) + " s";
+        el("im-mid-label").textContent = "Level " + day; el("im-mid").textContent = Math.ceil(Math.max(0, timeLeft)) + " s";
         el("im-right-label").textContent = "Ziel"; el("im-right").textContent = goal() + " €";
       } else {
         el("im-mid-label").textContent = "Herzen"; el("im-mid").textContent = "♥".repeat(Math.max(0, hearts)) + "♡".repeat(Math.max(0, 3 - hearts));
@@ -1855,9 +1870,11 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const lv = level(), o = { items: [] };
       const r = Math.random();
       const wantsBurger = lv < 2 || r < .85;
-      if (wantsBurger) o.items.push({ k: "burger", salad: lv >= 1 && Math.random() < .5, sauce: lv >= 3 && Math.random() < .5, done: false });
-      if (lv >= 2 && (Math.random() < .55 || !wantsBurger)) o.items.push({ k: "fries", done: false });
-      if (lv >= 3 && Math.random() < .5) o.items.push({ k: "drink", done: false });
+      const F = canSell("frit"), D = canSell("zapf"), S = canSell("sauce");
+      if (wantsBurger || (!F && !D)) o.items.push({ k: "burger", salad: Math.random() < .5, sauce: S && Math.random() < .5, done: false });
+      if (F && (Math.random() < .55 || !o.items.length)) o.items.push({ k: "fries", done: false });
+      if (D && (Math.random() < .5 || !o.items.length)) o.items.push({ k: "drink", done: false });
+      if (!o.items.length) o.items.push({ k: "burger", salad: Math.random() < .5, sauce: false, done: false });
       return o;
     }
     function patience() {
@@ -1869,12 +1886,12 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function spawnGap() { let g = Math.max(3.2, 8 - level() * .55); if (MODES[mode].stress) g *= .7; return g * (.7 + Math.random() * .6); }
     function reset() {
       coins = coins || 0; dayCoins = 0; hearts = MODES[mode].hearts || 0; timeLeft = 90; elapsed = 0;
-      grill = [null, null, null]; fryer = [null, null]; drinks = has("zapf") ? [null, null] : [null];
+      grill = [null, null, null]; fryer = [null, null]; drinks = has("zapf2") ? [null, null] : [null];
       plates = Array.from({ length: has("teller") ? 3 : 2 }, () => ({ bun: false, patty: false, salad: false, sauce: false }));
       active = 0; guests = [null, null, null]; spawnIn = 1; served = 0; angry = 0; pops = []; wig = null;
       updateHud();
     }
-    const cookT = () => has("grill") ? 3.2 : 5, burnT = 7, fryT = () => has("frit") ? 2 : 4, fryBurn = 12, pourT = 2;
+    const cookT = () => has("grill") ? 3.2 : 5, burnT = 7, fryT = () => has("frit2") ? 2 : 4, fryBurn = 12, pourT = 2;
     function pop(text, x, y, c) { pops.push({ text, x, y, c, t: performance.now() }); }
     function wiggle(id) { wig = { id, t: performance.now() }; }
     function priceOf(it) { return it.k === "burger" ? 5 + (it.salad ? 1 : 0) + (it.sauce ? 1 : 0) : it.k === "fries" ? 3 : 2; }
@@ -2065,9 +2082,24 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         else if (s.t < ct + burnT) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 7, u * 2, 0, 6.283); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `700 ${u * 3}px Outfit,sans-serif`; ctx.textAlign = "center"; ctx.fillText("✓", x, y - u * 6); if (s.t > ct + burnT * .6) ring(x, y - u * 7, u * 2.8, (s.t - ct) / burnT, "#e03131"); }
         else { ctx.fillStyle = "rgba(120,120,120,.5)"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x - u * 2 + k * u * 2, y - u * 6 - ((now / 20 + k * 30) % 40) / 10 * u, u * 1.5, 0, 6.283); ctx.fill(); } }
       });
+      // Schild mit Spielername
+      if (pname) {
+        const label = (/[sßxz]$/i.test(pname) ? pname + "’" : pname + "s") + " Imbiss";
+        ctx.font = `400 ${u * 4.2}px Bungee, Impact, sans-serif`; ctx.textAlign = "center";
+        const tw = Math.min(ctx.measureText(label).width, u * 80);
+        ctx.fillStyle = "#2e2560"; rr(W / 2 - tw / 2 - u * 3, u * 124, tw + u * 6, u * 8, u * 2.5); ctx.fill();
+        ctx.fillStyle = "#ffd23f"; ctx.fillText(label, W / 2, u * 129.5, u * 80);
+      }
+      function locked(x, y, w, h, name) {
+        ctx.save(); ctx.setLineDash([u * 1.5, u * 1.2]); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = u * .6;
+        rr(x, y, w, h, u * 3); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.textAlign = "center"; ctx.font = `600 ${Math.max(9, u * 2.6)}px Outfit, sans-serif`;
+        ctx.fillText(name, x + w / 2, y + h / 2 - u, w - u * 2); ctx.fillText("im Laden", x + w / 2, y + h / 2 + u * 3, w - u * 2);
+      }
       // Fritteuse
-      ctx.fillStyle = T.steel; rr(u * 54, u * 48, u * 24, u * 26, u * 3); ctx.fill();
-      fryer.forEach((s, i) => {
+      if (!has("frit")) locked(u * 54, u * 48, u * 24, u * 26, "Fritteuse");
+      else ctx.fillStyle = T.steel, rr(u * 54, u * 48, u * 24, u * 26, u * 3), ctx.fill();
+      if (has("frit")) fryer.forEach((s, i) => {
         const x = u * (60 + i * 12) + shakeX("fryer" + i, now), y = u * 63;
         ctx.fillStyle = "#e3a32a"; rr(x - u * 5, y - u * 8, u * 10, u * 16, u * 2); ctx.fill();
         ctx.fillStyle = "rgba(255,255,255,.3)"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x - u * 2 + k * u * 2, y + u * 3 - (k % 2) * u * 2, u * .7, 0, 6.283); ctx.fill(); }
@@ -2080,9 +2112,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         else if (s.t < ft + fryBurn) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 12, u * 2, 0, 6.283); ctx.fill(); }
       });
       // Getraenke
-      ctx.fillStyle = T.steelD; rr(u * 81, u * 46, u * 16, u * 28, u * 3); ctx.fill();
-      ctx.fillStyle = "#2e2560"; rr(u * 83, u * 48, u * 12, u * 5, u * 1.5); ctx.fill();
-      drinks.forEach((s, i) => {
+      if (!has("zapf")) locked(u * 81, u * 46, u * 16, u * 28, "Soda");
+      else { ctx.fillStyle = T.steelD; rr(u * 81, u * 46, u * 16, u * 28, u * 3); ctx.fill(); ctx.fillStyle = "#2e2560"; rr(u * 83, u * 48, u * 12, u * 5, u * 1.5); ctx.fill(); }
+      if (has("zapf")) drinks.forEach((s, i) => {
         const n = drinks.length, x = u * (89 + (n > 1 ? (i ? 3.5 : -3.5) : 0)) + shakeX("drink" + i, now), y = u * 66;
         hits.push({ x: x - u * (n > 1 ? 3.5 : 6), y: y - u * 12, w: u * (n > 1 ? 7 : 12), h: u * 20, a: { t: "drink", i } });
         if (!s) return;
@@ -2101,8 +2133,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       });
       // Zutaten
       const bins = [["bun", "Brötchen"], ["patty", "Patty"], ["salad", "Salat"], ["sauce", "Soße"], ["friesbin", "Pommes"], ["cup", "Becher"], ["trash", "Müll"]];
-      const lv = level();
-      const vis = bins.filter(b => !((b[0] === "sauce" && lv < 3) || (b[0] === "friesbin" && lv < 2) || (b[0] === "cup" && lv < 3)) || mode !== "schicht");
+      const vis = bins.filter(b => (b[0] !== "sauce" || has("sauce")) && (b[0] !== "friesbin" || has("frit")) && (b[0] !== "cup" || has("zapf")));
       const bw = 100 / vis.length;
       vis.forEach(([k, label], j) => {
         const x = u * (bw * j + bw / 2) + shakeX(k, now), y = u * 112;
@@ -2141,25 +2172,50 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function resume() { state = "play"; ov.hidden = true; btnPause.textContent = "Pause"; lastT = performance.now(); }
     function endDay() {
       state = "over"; ov.hidden = false;
-      const ok = dayCoins >= goal();
+      const st = starsFor(dayCoins), ok = st > 0;
+      money += dayCoins;
+      if (st > (stars[day] || 0)) stars[day] = st;
       if (dayCoins > best()) store.set("imb_best_schicht", dayCoins);
-      if (ok) {
-        const left = Object.keys(UPGRADES).filter(k => !ups[k]);
-        const pick = left.sort(() => Math.random() - .5).slice(0, 2);
-        ov.innerHTML = `<div class="panel"><h3>Tag ${day} geschafft!</h3><p class="big-score">${dayCoins} €</p>
-          <p style="margin:0;color:var(--muted)">${served} Gäste satt, ${angry} sauer. Ziel war ${goal()} €.</p>
-          ${pick.length ? '<span class="opt-label">Such dir ein Upgrade aus</span>' + pick.map(k => `<button class="chip" style="width:100%;text-align:left" data-up="${k}"><b>${UPGRADES[k].name}</b><br><small>${UPGRADES[k].desc}</small></button>`).join("") : '<button class="btn-big" id="im-next">Nächster Tag</button>'}
-        </div>`;
-        const next = () => { day++; store.set("imb_day", day); start(); };
-        ov.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { ups[b.dataset.up] = true; store.set("imb_ups", ups); next(); });
-        if (el("im-next")) el("im-next").onclick = next;
-      } else {
-        ov.innerHTML = `<div class="panel"><h3>Ziel verpasst</h3><p class="big-score">${dayCoins} €</p>
-          <p style="margin:0;color:var(--muted)">Du brauchst ${goal()} €. ${served} Gäste satt, ${angry} sauer.</p>
-          <div class="row"><button class="btn-big" id="im-again">Tag ${day} nochmal</button></div>
-          <div class="row"><button class="btn-ghost" id="im-menu">Modus und Hintergrund</button></div></div>`;
-        el("im-again").onclick = start; el("im-menu").onclick = panelMenu;
-      }
+      saveCareer();
+      const starTxt = "★".repeat(st) + "☆".repeat(3 - st);
+      const nextNeed = NEEDS[day + 1];
+      const hint = ok && nextNeed && !ups[nextNeed] ? `<p style="margin:0;color:var(--sun)">Für Level ${day + 1} brauchst du: ${SHOP[nextNeed].name} (${SHOP[nextNeed].price} €)</p>` : "";
+      ov.innerHTML = `<div class="panel"><h3>${ok ? "Level " + day + " geschafft!" : "Ziel verpasst"}</h3>
+        <p class="big-score" style="letter-spacing:.1em">${starTxt}</p>
+        <p style="margin:0;color:var(--muted)">${dayCoins} € verdient (Ziel ${goal()} €). ${served} Gäste satt, ${angry} sauer.<br>Ersparnisse: <b style="color:var(--sun)">${money} €</b></p>
+        ${hint}
+        <div class="row">${ok && day < MAXLV ? '<button class="btn-big" id="im-next">Level ' + (day + 1) + '</button>' : '<button class="btn-big" id="im-again">Nochmal</button>'}</div>
+        <div class="row"><button class="btn-ghost" id="im-shop">Laden</button><button class="btn-ghost" id="im-menu">Level-Übersicht</button></div></div>`;
+      if (el("im-next")) el("im-next").onclick = () => tryStart(day + 1);
+      if (el("im-again")) el("im-again").onclick = () => tryStart(day);
+      el("im-shop").onclick = () => panelShop(() => tryStart(ok && day < MAXLV ? day + 1 : day), ok && day < MAXLV ? "Level " + (day + 1) + " starten" : "Level " + day + " nochmal");
+      el("im-menu").onclick = panelMenu;
+    }
+    function tryStart(lv) {
+      day = lv;
+      const miss = Object.keys(NEEDS).filter(k => +k <= lv).map(k => NEEDS[k]).filter(k => !ups[k]);
+      if (miss.length) { panelShop(() => tryStart(lv), "Level " + lv + " starten", `Für Level ${lv} brauchst du zuerst: ${miss.map(k => SHOP[k].name).join(", ")}.`); return; }
+      start();
+    }
+    function panelShop(back, backLabel, note) {
+      state = "menu"; ov.hidden = false;
+      const keys = Object.keys(SHOP).filter(k => !SHOP[k].needs || ups[SHOP[k].needs]);
+      ov.innerHTML = `<div class="panel"><h3>Laden</h3>
+        <p style="margin:0">Ersparnisse: <b style="color:var(--sun)">${money} €</b></p>
+        ${note ? `<p style="margin:0;color:var(--sun)">${note}</p>` : ""}
+        <div style="display:grid;gap:8px;width:100%">${keys.map(k => {
+          const it = SHOP[k], own = !!ups[k], can = !own && money >= it.price;
+          return `<button class="chip" style="text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center" data-buy="${k}" ${own || !can ? 'aria-disabled="true"' : ""} aria-pressed="${own}">
+            <span><b>${it.name}</b><br><small style="color:var(--muted)">${it.desc}</small></span>
+            <b style="white-space:nowrap;color:${own ? "var(--mint)" : can ? "var(--sun)" : "var(--muted)"}">${own ? "Gekauft" : it.price + " €"}</b></button>`;
+        }).join("")}</div>
+        <div class="row"><button class="btn-big" id="im-back">${backLabel || "Zurück"}</button></div></div>`;
+      ov.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
+        const k = b.dataset.buy, it = SHOP[k];
+        if (ups[k] || money < it.price) { b.animate && b.animate([{ transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "none" }], { duration: 200 }); return; }
+        money -= it.price; ups[k] = true; saveCareer(); panelShop(back, backLabel);
+      });
+      el("im-back").onclick = back || panelMenu;
     }
     function over() {
       state = "over";
@@ -2172,28 +2228,48 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       el("im-again").onclick = start; el("im-menu").onclick = panelMenu; el("im-again").focus();
     }
     function panelMenu() {
-      state = "menu"; btnPause.textContent = "Pause"; coins = 0; reset();
+      state = "menu"; btnPause.textContent = "Pause"; coins = 0; day = Math.min(day, unlocked()); reset();
       ov.hidden = false;
-      const upList = Object.keys(ups).filter(k => ups[k]).map(k => UPGRADES[k].name).join(", ");
+      const un = unlocked();
+      const grid = Array.from({ length: MAXLV }, (_, k) => k + 1).map(n => {
+        const open = n <= un, st = stars[n] || 0;
+        return `<button class="chip" style="flex:0 0 calc(25% - 6px);padding:6px 0" data-lv="${n}" ${open ? "" : 'aria-disabled="true"'} aria-pressed="${n === day}">${open ? n : "🔒"}<br><small style="color:var(--sun)">${open ? "★".repeat(st) + "☆".repeat(3 - st) : "&nbsp;"}</small></button>`;
+      }).join("");
       ov.innerHTML = `<div class="panel"><h3>Imbiss-Rush</h3>
         <span class="opt-label">Modus</span>
         <div class="chips">${chips(MODES, mode, "imode")}</div>
         <p class="chip-desc" id="im-mode-desc">${MODES[mode].desc}</p>
+        <div id="im-career" style="display:${career() ? "grid" : "none"};gap:8px;width:100%">
+          <label class="opt-label" for="im-name">Dein Name</label>
+          <input id="im-name" maxlength="12" value="${pname.replace(/"/g, "&quot;")}" placeholder="z. B. Junes" style="font:inherit;font-weight:600;padding:9px 12px;border-radius:12px;border:2px solid var(--night-3);background:var(--night-2);color:var(--ink);width:100%">
+          <span class="opt-label">Level · Ersparnisse: <b style="color:var(--sun)">${money} €</b></span>
+          <div class="chips" style="gap:8px">${grid}</div>
+          <button class="btn-ghost" id="im-shop">Laden öffnen</button>
+        </div>
         <span class="opt-label">Hintergrund</span>
         <div class="chips">${chips(THEMES, theme, "itheme")}</div>
-        <button class="btn-big" id="im-start">Start</button>
-        <p class="chip-desc" style="text-align:center;justify-self:center">Schicht: Tag ${day}${upList ? ". Upgrades: " + upList : ""}</p>
+        <button class="btn-big" id="im-start">${career() ? "Level " + day + " starten" : "Start"}</button>
       </div>`;
+      const nameIn = el("im-name");
+      nameIn.oninput = () => { pname = nameIn.value.trim().slice(0, 12); store.set("imb_name", pname); };
+      ov.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => {
+        const n = +b.dataset.lv; if (n > unlocked()) return;
+        day = n; ov.querySelectorAll("[data-lv]").forEach(x => x.setAttribute("aria-pressed", x === b));
+        el("im-start").textContent = "Level " + day + " starten"; updateHud();
+      });
+      el("im-shop").onclick = () => panelShop(panelMenu, "Zurück");
       ov.querySelectorAll("[data-imode]").forEach(b => b.onclick = () => {
         mode = b.dataset.imode; store.set("imb_mode", mode);
         ov.querySelectorAll("[data-imode]").forEach(x => x.setAttribute("aria-pressed", x === b));
         el("im-mode-desc").textContent = MODES[mode].desc; reset();
+        el("im-career").style.display = career() ? "grid" : "none";
+        el("im-start").textContent = career() ? "Level " + day + " starten" : "Start";
       });
       ov.querySelectorAll("[data-itheme]").forEach(b => b.onclick = () => {
         theme = b.dataset.itheme; store.set("imb_theme", theme);
         ov.querySelectorAll("[data-itheme]").forEach(x => x.setAttribute("aria-pressed", x === b));
       });
-      el("im-start").onclick = start;
+      el("im-start").onclick = () => career() ? tryStart(day) : start();
     }
     function panelPause() {
       ov.hidden = false;
@@ -2209,7 +2285,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     return {
       enter() { resize(); if (state !== "pause") panelMenu(); cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop); },
       leave() { cancelAnimationFrame(raf); raf = null; if (state === "play") { state = "pause"; btnPause.textContent = "Weiter"; panelPause(); } },
-      _dbg() { return { state, guests, plates, grill, coins, dayCoins, hits }; }
+      _dbg() { return { state, guests, plates, grill, coins, dayCoins, hits }; },
+      _endNow() { timeLeft = 0.01; }
     };
   })();
 
