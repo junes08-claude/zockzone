@@ -9,6 +9,7 @@ Eine kleine Minispiele-Seite für Freunde, spielbar am Handy und am PC:
 - **Turmsturz**: Turm drehen und den Ball durch die Lücken fallen lassen
 - **Parkchaos**: Autos und Busse vom Parkplatz fahren
 - **Revierkampf**: Gebiet einkreisen und gegen Computergegner erobern
+- **Imbiss-Rush**: Burger braten, Pommes frittieren und Gäste bedienen
 
 Jedes Spiel hat eigene Modi und Hintergründe. Rekorde werden im Browser auf dem eigenen Gerät gespeichert.
 

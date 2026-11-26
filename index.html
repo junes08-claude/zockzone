@@ -199,7 +199,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     <button class="mini-brand" data-go="start" aria-label="Zum Startbildschirm"><svg viewBox="0 0 120 120"><use href="#logo"/></svg>ZOCK<span>ZONE</span></button>
   </div>
   <h2>Worauf hast du Lust?</h2>
-  <p class="sub">Wähl ein Spiel. Fünf Stück, alle am Handy und am PC spielbar.</p>
+  <p class="sub">Wähl ein Spiel. Sechs Stück, alle am Handy und am PC spielbar.</p>
   <div class="grid" id="game-grid"></div>
 </section>
 
@@ -303,6 +303,26 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
   </div>
 </section>
 
+<!-- IMBISS-RUSH -->
+<section id="screen-imbiss" class="screen" hidden aria-label="Imbiss-Rush">
+  <div class="topbar">
+    <button class="btn-ghost" data-go="spiele">← Alle Spiele</button>
+    <button class="btn-ghost" id="im-pause">Pause</button>
+  </div>
+  <div class="game-wrap">
+    <div class="hud" id="im-hud">
+      <div class="stat"><small>Kasse</small><span id="im-coins">0 €</span></div>
+      <div class="stat" style="text-align:center"><small id="im-mid-label">Tag 1</small><span id="im-mid">90 s</span></div>
+      <div class="stat" style="text-align:right"><small id="im-right-label">Ziel</small><span id="im-right">50 €</span></div>
+    </div>
+    <div class="board" id="im-board">
+      <canvas id="im-cv" width="400" height="540" aria-label="Imbiss-Rush Küche"></canvas>
+      <div class="overlay" id="im-ov"></div>
+    </div>
+    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren.</p>
+  </div>
+</section>
+
 <script>
 (function () {
   "use strict";
@@ -321,11 +341,11 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
   }
 
   // ---------- Navigation ----------
-  const screens = { start: "screen-start", spiele: "screen-spiele", snake: "screen-snake", block: "screen-block", turm: "screen-turm", stau: "screen-stau", revier: "screen-revier" };
+  const screens = { start: "screen-start", spiele: "screen-spiele", snake: "screen-snake", block: "screen-block", turm: "screen-turm", stau: "screen-stau", revier: "screen-revier", imbiss: "screen-imbiss" };
   function show(name) {
     if (!screens[name]) name = "start";
     for (const k in screens) document.getElementById(screens[k]).hidden = (k !== name);
-    const mods = { snake: Snake, block: Block, turm: Turm, stau: Park, revier: Revier };
+    const mods = { snake: Snake, block: Block, turm: Turm, stau: Park, revier: Revier, imbiss: Imbiss };
     for (const k in mods) if (k !== name) mods[k].leave();
     if (mods[name]) mods[name].enter();
     window.scrollTo(0, 0);
@@ -346,7 +366,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     { id: "stau", name: "Parkchaos", desc: "Tipp Autos und Busse an, damit sie rausfahren. Ohne Rums!", color: "#8f7bff", ready: true,
       art: '<rect x="8" y="10" width="30" height="16" rx="5" fill="#15112e"/><rect x="44" y="10" width="16" height="34" rx="5" fill="#15112e"/><rect x="8" y="34" width="16" height="30" rx="5" fill="#15112e"/><rect x="28" y="48" width="32" height="16" rx="5" fill="#ffd23f"/>' },
     { id: "revier", name: "Revierkampf", desc: "Zieh Linien, schließ Flächen ein und erobere das Feld.", color: "#5ed36b", ready: true,
-      art: '<rect x="8" y="8" width="32" height="32" rx="4" fill="#15112e"/><path d="M40 24 H58 V58 H24 V40" stroke="#15112e" stroke-width="5" fill="none" stroke-dasharray="6 4"/><circle cx="24" cy="40" r="5" fill="#ff4f79"/>' }
+      art: '<rect x="8" y="8" width="32" height="32" rx="4" fill="#15112e"/><path d="M40 24 H58 V58 H24 V40" stroke="#15112e" stroke-width="5" fill="none" stroke-dasharray="6 4"/><circle cx="24" cy="40" r="5" fill="#ff4f79"/>' },
+    { id: "imbiss", name: "Imbiss-Rush", desc: "Brate Burger, frittier Pommes und bediene Gäste, bevor sie sauer werden.", color: "#ff9a3d", ready: true,
+      art: '<path d="M14 34 Q35 10 56 34 Z" fill="#15112e"/><rect x="12" y="37" width="46" height="7" rx="3.5" fill="#15112e" opacity=".75"/><rect x="14" y="47" width="42" height="9" rx="4" fill="#15112e"/><circle cx="28" cy="25" r="1.8" fill="#ff9a3d"/><circle cx="40" cy="23" r="1.8" fill="#ff9a3d"/>' }
   ];
   const grid = document.getElementById("game-grid");
   grid.innerHTML = games.map(g => `
@@ -1774,6 +1796,424 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
   })();
 
   window.__rev = Revier;
+  // ---------- Imbiss-Rush ----------
+  const Imbiss = (function () {
+    const MODES = {
+      schicht: { name: "Schicht", desc: "Schaff das Tagesziel in 90 Sekunden. Nach jedem Tag gibt es ein Upgrade." },
+      endlos: { name: "3 Herzen", desc: "Gäste ohne Ende. Geht jemand sauer, verlierst du ein Herz.", hearts: 3 },
+      stress: { name: "Mittagsstress", desc: "Wie 3 Herzen, aber die Gäste kommen schneller und sind ungeduldiger.", hearts: 3, stress: true }
+    };
+    const THEMES = {
+      imbiss: { name: "Imbiss", wall: "#ffe3b8", wall2: "#ffd59a", counter: "#c4552d", counterTop: "#e2724a", floor: "#6b3b2a", steel: "#c9ced8", steelD: "#9aa1b0", text: "#3b2416" },
+      strand: { name: "Strandbude", wall: "#bfeaf5", wall2: "#9fdcec", counter: "#d9a35b", counterTop: "#f0c27e", floor: "#8a5a2b", steel: "#e6e9ef", steelD: "#b4bac6", text: "#2b2a40" },
+      markt: { name: "Nachtmarkt", wall: "#2e2560", wall2: "#3a2f78", counter: "#5b2a55", counterTop: "#7d3a73", floor: "#15112e", steel: "#8d88b0", steelD: "#5f5a85", text: "#f4f0ff" },
+      winter: { name: "Wintermarkt", wall: "#e6eef8", wall2: "#d4e1f2", counter: "#7a4b2c", counterTop: "#9c643d", floor: "#4a3a32", steel: "#cfd6e2", steelD: "#a3adbf", text: "#2b2a40" }
+    };
+    const UPGRADES = {
+      grill: { name: "Turbogrill", desc: "Pattys sind 35 % schneller fertig." },
+      teller: { name: "Dritter Teller", desc: "Du kannst drei Burger gleichzeitig belegen." },
+      geduld: { name: "Gemütliche Musik", desc: "Gäste warten 25 % länger." },
+      frit: { name: "Profi-Fritteuse", desc: "Pommes sind doppelt so schnell fertig." },
+      zapf: { name: "Zweiter Zapfhahn", desc: "Zwei Getränke gleichzeitig." },
+      tip: { name: "Freundliches Lächeln", desc: "50 % mehr Trinkgeld." }
+    };
+    const FACES = ["#f2c6a0", "#d9a37a", "#a8714f", "#7a4b33", "#f5d5b8"];
+    const SHIRTS = ["#ff4f79", "#2de2c5", "#8f7bff", "#ffd23f", "#5ed36b", "#4fd1ff", "#ff9a3d"];
+    const cv = document.getElementById("im-cv"), ctx = cv.getContext("2d"), ov = document.getElementById("im-ov");
+    const el = id => document.getElementById(id), btnPause = el("im-pause");
+    let mode = store.get("imb_mode", "schicht"); if (!MODES[mode]) mode = "schicht";
+    let theme = store.get("imb_theme", "imbiss"); if (!THEMES[theme]) theme = "imbiss";
+    let day = store.get("imb_day", 1), ups = store.get("imb_ups", {});
+    let W = 400, H = 540, state = "menu", raf = null, lastT = 0, T0 = 0;
+    let coins, dayCoins, hearts, timeLeft, grill, fryer, drinks, plates, active, guests, spawnIn, served, angry, pops, hits, elapsed, wig = null;
+
+    const has = k => !!ups[k];
+    function best() { return store.get("imb_best_" + mode, 0); }
+    function goal() { return 35 + day * 15; }
+    function updateHud() {
+      el("im-coins").textContent = (mode === "schicht" ? dayCoins : coins) + " €";
+      if (mode === "schicht") {
+        el("im-mid-label").textContent = "Tag " + day; el("im-mid").textContent = Math.ceil(Math.max(0, timeLeft)) + " s";
+        el("im-right-label").textContent = "Ziel"; el("im-right").textContent = goal() + " €";
+      } else {
+        el("im-mid-label").textContent = "Herzen"; el("im-mid").textContent = "♥".repeat(Math.max(0, hearts)) + "♡".repeat(Math.max(0, 3 - hearts));
+        el("im-right-label").textContent = "Rekord"; el("im-right").textContent = best() + " €";
+      }
+    }
+    function resize() {
+      const wrap = document.querySelector("#screen-imbiss .game-wrap");
+      const w = Math.min(wrap.clientWidth || 400, 480), h = Math.max(420, window.innerHeight - 200);
+      W = Math.floor(Math.min(w, h / 1.36)); H = Math.round(W * 1.36);
+      const dpr = window.devicePixelRatio || 1;
+      cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      el("im-hud").style.maxWidth = W + "px";
+    }
+    // Schwierigkeit: was darf bestellt werden?
+    function level() { return mode === "schicht" ? day : 1 + Math.floor(elapsed / 35); }
+    function makeOrder() {
+      const lv = level(), o = { items: [] };
+      const r = Math.random();
+      const wantsBurger = lv < 2 || r < .85;
+      if (wantsBurger) o.items.push({ k: "burger", salad: lv >= 1 && Math.random() < .5, sauce: lv >= 3 && Math.random() < .5, done: false });
+      if (lv >= 2 && (Math.random() < .55 || !wantsBurger)) o.items.push({ k: "fries", done: false });
+      if (lv >= 3 && Math.random() < .5) o.items.push({ k: "drink", done: false });
+      return o;
+    }
+    function patience() {
+      let p = 34 - Math.min(14, level() * 1.6);
+      if (MODES[mode].stress) p *= .75;
+      if (has("geduld")) p *= 1.25;
+      return p;
+    }
+    function spawnGap() { let g = Math.max(3.2, 8 - level() * .55); if (MODES[mode].stress) g *= .7; return g * (.7 + Math.random() * .6); }
+    function reset() {
+      coins = coins || 0; dayCoins = 0; hearts = MODES[mode].hearts || 0; timeLeft = 90; elapsed = 0;
+      grill = [null, null, null]; fryer = [null, null]; drinks = has("zapf") ? [null, null] : [null];
+      plates = Array.from({ length: has("teller") ? 3 : 2 }, () => ({ bun: false, patty: false, salad: false, sauce: false }));
+      active = 0; guests = [null, null, null]; spawnIn = 1; served = 0; angry = 0; pops = []; wig = null;
+      updateHud();
+    }
+    const cookT = () => has("grill") ? 3.2 : 5, burnT = 7, fryT = () => has("frit") ? 2 : 4, fryBurn = 12, pourT = 2;
+    function pop(text, x, y, c) { pops.push({ text, x, y, c, t: performance.now() }); }
+    function wiggle(id) { wig = { id, t: performance.now() }; }
+    function priceOf(it) { return it.k === "burger" ? 5 + (it.salad ? 1 : 0) + (it.sauce ? 1 : 0) : it.k === "fries" ? 3 : 2; }
+    function serve(match, x, y) {
+      for (let i = 0; i < 3; i++) {
+        const g = guests[i]; if (!g || g.leaving) continue;
+        const it = g.order.items.find(it => !it.done && match(it));
+        if (it) {
+          it.done = true; g.pay += priceOf(it);
+          if (g.order.items.every(z => z.done)) {
+            const tip = Math.ceil((g.p / g.max) * 3 * (has("tip") ? 1.5 : 1));
+            const sum = g.pay + tip;
+            coins += sum; dayCoins += sum; served++; g.leaving = performance.now(); g.happy = true;
+            pop("+" + sum + " €", slotX(i), H * .12, "#2f9e44");
+          } else pop("✓", slotX(i), H * .14, "#2f9e44");
+          updateHud();
+          return true;
+        }
+      }
+      return false;
+    }
+    const slotX = i => W * (1 / 6 + i / 3);
+    // Eingabe
+    function act(a) {
+      const now = performance.now();
+      if (a.t === "bun") {
+        let p = plates[active]; if (p.bun) p = plates.find(q => !q.bun);
+        if (p) { p.bun = true; active = plates.indexOf(p); } else wiggle("bun");
+      } else if (a.t === "patty") {
+        const i = grill.findIndex(s => !s); if (i >= 0) grill[i] = { t: 0 }; else wiggle("patty");
+      } else if (a.t === "salad" || a.t === "sauce") {
+        let p = plates[active];
+        if (!p.bun || p[a.t]) p = plates.find(q => q.bun && !q[a.t]);
+        if (p) { p[a.t] = true; active = plates.indexOf(p); } else wiggle(a.t);
+      } else if (a.t === "friesbin") {
+        const i = fryer.findIndex(s => !s); if (i >= 0) fryer[i] = { t: 0 }; else wiggle("friesbin");
+      } else if (a.t === "cup") {
+        const i = drinks.findIndex(s => !s); if (i >= 0) drinks[i] = { t: 0, c: SHIRTS[Math.random() * SHIRTS.length | 0] }; else wiggle("cup");
+      } else if (a.t === "trash") {
+        plates[active] = { bun: false, patty: false, salad: false, sauce: false };
+      } else if (a.t === "grill") {
+        const s = grill[a.i]; if (!s) return;
+        if (s.t >= cookT() + burnT) { grill[a.i] = null; return; }
+        if (s.t < cookT()) { wiggle("grill" + a.i); return; }
+        let p = plates[active]; if (!p.bun || p.patty) p = plates.find(q => q.bun && !q.patty);
+        if (p) { p.patty = true; grill[a.i] = null; active = plates.indexOf(p); } else wiggle("grill" + a.i);
+      } else if (a.t === "fryer") {
+        const s = fryer[a.i]; if (!s) return;
+        if (s.t >= fryT() + fryBurn) { fryer[a.i] = null; return; }
+        if (s.t < fryT()) { wiggle("fryer" + a.i); return; }
+        if (serve(it => it.k === "fries")) fryer[a.i] = null; else wiggle("fryer" + a.i);
+      } else if (a.t === "drink") {
+        const s = drinks[a.i]; if (!s || s.t < pourT) return;
+        if (serve(it => it.k === "drink")) drinks[a.i] = null; else wiggle("drink" + a.i);
+      } else if (a.t === "plate") {
+        const p = plates[a.i];
+        if (p.bun && p.patty && serve(it => it.k === "burger" && it.salad === p.salad && it.sauce === p.sauce)) { plates[a.i] = { bun: false, patty: false, salad: false, sauce: false }; active = a.i; }
+        else { if (p.bun && p.patty) wiggle("plate" + a.i); active = a.i; }
+      }
+      void now;
+    }
+    cv.addEventListener("pointerdown", e => {
+      if (state !== "play") return;
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * (W / r.width), y = (e.clientY - r.top) * (H / r.height);
+      for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { act(h.a); e.preventDefault(); return; } }
+    });
+    // Ablauf
+    function update(dt) {
+      elapsed += dt;
+      grill.forEach(s => { if (s) s.t += dt; });
+      fryer.forEach(s => { if (s) s.t += dt; });
+      drinks.forEach(s => { if (s) s.t += dt; });
+      spawnIn -= dt;
+      if (spawnIn <= 0 && (mode !== "schicht" || timeLeft > 8)) {
+        const free = [0, 1, 2].filter(i => !guests[i]);
+        if (free.length) {
+          const i = free[Math.random() * free.length | 0], m = patience();
+          guests[i] = { order: makeOrder(), p: m, max: m, pay: 0, face: FACES[Math.random() * FACES.length | 0], shirt: SHIRTS[Math.random() * SHIRTS.length | 0], born: performance.now(), hair: Math.random() * 3 | 0 };
+        }
+        spawnIn = spawnGap();
+      }
+      const now = performance.now();
+      guests.forEach((g, i) => {
+        if (!g) return;
+        if (g.leaving) { if (now - g.leaving > 500) guests[i] = null; return; }
+        g.p -= dt;
+        if (g.p <= 0) {
+          g.leaving = now; g.happy = false; angry++;
+          pop("Grr!", slotX(i), H * .12, "#e03131");
+          if (MODES[mode].hearts) { hearts--; updateHud(); if (hearts <= 0) setTimeout(() => { if (state === "play") over(); }, 400); }
+        }
+      });
+      if (mode === "schicht") { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; endDay(); } }
+    }
+    // Zeichnen
+    function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+    function bun(x, y, s, top) { ctx.fillStyle = "#e8a64a"; ctx.beginPath(); if (top) ctx.ellipse(x, y, s, s * .55, 0, Math.PI, 0); else ctx.ellipse(x, y, s, s * .3, 0, 0, Math.PI); ctx.fill(); if (top) { ctx.fillStyle = "#fff6d8"; [[-.4, -.3], [0, -.42], [.4, -.3]].forEach(([a, b]) => { ctx.beginPath(); ctx.ellipse(x + a * s, y + b * s, s * .06, s * .035, 0, 0, 6.283); ctx.fill(); }); } }
+    function patty(x, y, s, t) {
+      const ct = cookT();
+      let c = "#e88d8d";
+      if (t !== undefined) { if (t >= ct + burnT) c = "#2b211d"; else if (t >= ct) c = "#7a4126"; else { const k = t / ct; c = `rgb(${232 - 110 * k | 0},${141 - 76 * k | 0},${141 - 103 * k | 0})`; } }
+      else c = "#7a4126";
+      ctx.fillStyle = c; rr(x - s, y - s * .22, s * 2, s * .44, s * .22); ctx.fill();
+    }
+    function burger(x, y, s, p) {
+      if (!p.bun) return;
+      let yy = y;
+      bun(x, yy, s, false); yy -= s * .22;
+      if (p.patty) { patty(x, yy, s * .95); yy -= s * .26; }
+      if (p.salad) { ctx.fillStyle = "#5bbf4a"; ctx.beginPath(); for (let i = 0; i <= 8; i++) { const xx = x - s * 1.02 + i * s * .255; ctx.lineTo(xx, yy + (i % 2 ? s * .12 : -s * .02)); } ctx.lineTo(x + s, yy - s * .08); ctx.lineTo(x - s, yy - s * .08); ctx.fill(); yy -= s * .1; }
+      if (p.sauce) { ctx.fillStyle = "#e03131"; rr(x - s * .9, yy - s * .06, s * 1.8, s * .12, s * .06); ctx.fill(); yy -= s * .08; }
+      if (p.patty || p.salad || p.sauce) bun(x, yy, s, true);
+      else bun(x, yy + s * .1, s, true);
+    }
+    function friesBox(x, y, s) {
+      ctx.fillStyle = "#ffd23f"; for (let i = -2; i <= 2; i++) { rr(x + i * s * .2 - s * .07, y - s * 1.05 + Math.abs(i) * s * .1, s * .14, s * .8, s * .05); ctx.fill(); }
+      ctx.fillStyle = "#e03131"; ctx.beginPath(); ctx.moveTo(x - s * .6, y - s * .45); ctx.lineTo(x + s * .6, y - s * .45); ctx.lineTo(x + s * .45, y + s * .35); ctx.lineTo(x - s * .45, y + s * .35); ctx.closePath(); ctx.fill();
+    }
+    function cup(x, y, s, fill, c) {
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(x - s * .45, y - s * .7); ctx.lineTo(x + s * .45, y - s * .7); ctx.lineTo(x + s * .35, y + s * .45); ctx.lineTo(x - s * .35, y + s * .45); ctx.closePath(); ctx.fill();
+      if (fill > 0) { const top = y + s * .45 - s * 1.1 * fill; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - s * .35 - (s * .1) * ((y + s * .45 - top) / (s * 1.15)), top); ctx.lineTo(x + s * .35 + (s * .1) * ((y + s * .45 - top) / (s * 1.15)), top); ctx.lineTo(x + s * .35, y + s * .45); ctx.lineTo(x - s * .35, y + s * .45); ctx.closePath(); ctx.fill(); }
+      ctx.strokeStyle = "#ff4f79"; ctx.lineWidth = s * .08; ctx.beginPath(); ctx.moveTo(x + s * .1, y - s * .7); ctx.lineTo(x + s * .3, y - s * 1.1); ctx.stroke();
+    }
+    function ring(x, y, r, k, col) { ctx.strokeStyle = col; ctx.lineWidth = r * .22; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 6.283 * k); ctx.stroke(); }
+    function shakeX(id, now) { return wig && wig.id === id && now - wig.t < 300 ? Math.sin((now - wig.t) / 25) * 4 * (1 - (now - wig.t) / 300) : 0; }
+    function draw() {
+      if (!grill) return;
+      const T = THEMES[theme], now = performance.now(), u = W / 100;
+      hits = [];
+      // Wand mit Streifen
+      ctx.fillStyle = T.wall; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = T.wall2; for (let x = 0; x < W; x += u * 10) ctx.fillRect(x, 0, u * 5, u * 40);
+      // Markise
+      for (let i = 0; i < 10; i++) { ctx.fillStyle = i % 2 ? "#ffffff" : "#ff4f79"; ctx.beginPath(); ctx.moveTo(i * u * 10, 0); ctx.lineTo((i + 1) * u * 10, 0); ctx.lineTo((i + 1) * u * 10, u * 5); ctx.arc(i * u * 10 + u * 5, u * 5, u * 5, 0, Math.PI); ctx.fill(); }
+      // Gaeste
+      guests.forEach((g, i) => {
+        if (!g) return;
+        const x = slotX(i);
+        let off = 0;
+        const bk = Math.min(1, (now - g.born) / 350); off = (1 - bk) * u * 30;
+        if (g.leaving) off = Math.min(1, (now - g.leaving) / 500) * u * 30;
+        const by = u * 33 + off;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, u * 40); ctx.clip();
+        ctx.fillStyle = g.shirt; rr(x - u * 9, by, u * 18, u * 14, u * 6); ctx.fill();
+        ctx.fillStyle = g.face; ctx.beginPath(); ctx.arc(x, by - u * 4, u * 7, 0, 6.283); ctx.fill();
+        ctx.fillStyle = ["#3b2416", "#e8b04a", "#15112e"][g.hair]; ctx.beginPath(); ctx.ellipse(x, by - u * 9.6, u * 6.6, u * 2.8, 0, 0, 6.283); ctx.fill();
+        const mood = g.leaving ? (g.happy ? 1 : 0) : g.p / g.max;
+        ctx.fillStyle = "#15112e"; ctx.beginPath(); ctx.arc(x - u * 2.5, by - u * 4.5, u * .9, 0, 6.283); ctx.arc(x + u * 2.5, by - u * 4.5, u * .9, 0, 6.283); ctx.fill();
+        ctx.strokeStyle = "#15112e"; ctx.lineWidth = u * .7; ctx.beginPath();
+        if (mood > .5) ctx.arc(x, by - u * 2.2, u * 2.4, .2 * Math.PI, .8 * Math.PI); else if (mood > .25) { ctx.moveTo(x - u * 2, by - u * 1); ctx.lineTo(x + u * 2, by - u * 1); } else ctx.arc(x, by + u * .3, u * 2.4, 1.2 * Math.PI, 1.8 * Math.PI);
+        ctx.stroke();
+        if (!g.leaving) {
+          if (mood < .25) { ctx.fillStyle = "rgba(224,49,49,.25)"; ctx.beginPath(); ctx.arc(x, by - u * 4, u * 7, 0, 6.283); ctx.fill(); }
+          // Sprechblase
+          const n = g.order.items.length, bw = u * (8 + n * 9), bx = x - bw / 2, byy = u * 7;
+          ctx.fillStyle = "#ffffff"; rr(bx, byy, bw, u * 15, u * 3); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(x - u * 2, byy + u * 15); ctx.lineTo(x + u * 2, byy + u * 15); ctx.lineTo(x, byy + u * 18); ctx.fill();
+          g.order.items.forEach((it, j) => {
+            const ix = bx + u * 8.5 + j * u * 9, iy = byy + u * 10;
+            ctx.globalAlpha = it.done ? .25 : 1;
+            if (it.k === "burger") burger(ix, iy, u * 3.6, { bun: true, patty: true, salad: it.salad, sauce: it.sauce });
+            else if (it.k === "fries") friesBox(ix, iy + u * 1, u * 4.2);
+            else cup(ix, iy - u * .5, u * 4.6, 1, "#8f5a2a");
+            ctx.globalAlpha = 1;
+          });
+          // Geduld
+          const k = Math.max(0, g.p / g.max);
+          ctx.fillStyle = "rgba(0,0,0,.2)"; rr(x - u * 9, u * 23.5, u * 18, u * 2, u); ctx.fill();
+          ctx.fillStyle = k > .5 ? "#2f9e44" : k > .25 ? "#f08c00" : "#e03131"; rr(x - u * 9, u * 23.5, u * 18 * k, u * 2, u); ctx.fill();
+        }
+        ctx.restore();
+      });
+      // Theke
+      ctx.fillStyle = T.counterTop; ctx.fillRect(0, u * 40, W, u * 4);
+      ctx.fillStyle = T.counter; ctx.fillRect(0, u * 44, W, H - u * 44);
+      ctx.fillStyle = "rgba(0,0,0,.12)"; for (let x = 0; x < W; x += u * 8) ctx.fillRect(x, u * 44, u * .5, H);
+      // Grill
+      ctx.fillStyle = "#3a3a44"; rr(u * 3, u * 48, u * 48, u * 26, u * 3); ctx.fill();
+      ctx.fillStyle = "#26262e"; rr(u * 5, u * 50, u * 44, u * 22, u * 2); ctx.fill();
+      ctx.strokeStyle = "#4a4a55"; ctx.lineWidth = u * .6; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(u * 6, u * (52 + i * 3)); ctx.lineTo(u * 48, u * (52 + i * 3)); ctx.stroke(); }
+      grill.forEach((s, i) => {
+        const x = u * (12 + i * 15) + shakeX("grill" + i, now), y = u * 61;
+        hits.push({ x: x - u * 7, y: y - u * 9, w: u * 14, h: u * 18, a: { t: "grill", i } });
+        if (!s) return;
+        patty(x, y, u * 5.5, s.t);
+        const ct = cookT();
+        if (s.t < ct) ring(x, y - u * 7, u * 2, s.t / ct, "#ffd23f");
+        else if (s.t < ct + burnT) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 7, u * 2, 0, 6.283); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `700 ${u * 3}px Outfit,sans-serif`; ctx.textAlign = "center"; ctx.fillText("✓", x, y - u * 6); if (s.t > ct + burnT * .6) ring(x, y - u * 7, u * 2.8, (s.t - ct) / burnT, "#e03131"); }
+        else { ctx.fillStyle = "rgba(120,120,120,.5)"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x - u * 2 + k * u * 2, y - u * 6 - ((now / 20 + k * 30) % 40) / 10 * u, u * 1.5, 0, 6.283); ctx.fill(); } }
+      });
+      // Fritteuse
+      ctx.fillStyle = T.steel; rr(u * 54, u * 48, u * 24, u * 26, u * 3); ctx.fill();
+      fryer.forEach((s, i) => {
+        const x = u * (60 + i * 12) + shakeX("fryer" + i, now), y = u * 63;
+        ctx.fillStyle = "#e3a32a"; rr(x - u * 5, y - u * 8, u * 10, u * 16, u * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.3)"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x - u * 2 + k * u * 2, y + u * 3 - (k % 2) * u * 2, u * .7, 0, 6.283); ctx.fill(); }
+        hits.push({ x: x - u * 6, y: y - u * 12, w: u * 12, h: u * 22, a: { t: "fryer", i } });
+        if (!s) return;
+        const ft = fryT();
+        if (s.t >= ft + fryBurn) { ctx.fillStyle = "#3b2a1a"; for (let k = -1; k <= 1; k++) { rr(x + k * u * 2 - u * .6, y - u * 9, u * 1.2, u * 8, u * .4); ctx.fill(); } }
+        else { ctx.fillStyle = s.t >= ft ? "#ffd23f" : "#fff1b8"; for (let k = -1; k <= 1; k++) { rr(x + k * u * 2 - u * .6, y - u * 9, u * 1.2, u * 8, u * .4); ctx.fill(); } }
+        if (s.t < ft) ring(x, y - u * 12, u * 2, s.t / ft, "#ffd23f");
+        else if (s.t < ft + fryBurn) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 12, u * 2, 0, 6.283); ctx.fill(); }
+      });
+      // Getraenke
+      ctx.fillStyle = T.steelD; rr(u * 81, u * 46, u * 16, u * 28, u * 3); ctx.fill();
+      ctx.fillStyle = "#2e2560"; rr(u * 83, u * 48, u * 12, u * 5, u * 1.5); ctx.fill();
+      drinks.forEach((s, i) => {
+        const n = drinks.length, x = u * (89 + (n > 1 ? (i ? 3.5 : -3.5) : 0)) + shakeX("drink" + i, now), y = u * 66;
+        hits.push({ x: x - u * (n > 1 ? 3.5 : 6), y: y - u * 12, w: u * (n > 1 ? 7 : 12), h: u * 20, a: { t: "drink", i } });
+        if (!s) return;
+        const k = Math.min(1, s.t / pourT);
+        cup(x, y, u * (n > 1 ? 3.5 : 5), k, s.c);
+        if (k < 1) { ctx.fillStyle = s.c; ctx.fillRect(x - u * .5, u * 53, u, y - u * 53 - u * 3); }
+      });
+      // Teller
+      plates.forEach((p, i) => {
+        const n = plates.length, x = u * (n === 3 ? 18 + i * 32 : 26 + i * 48) + shakeX("plate" + i, now), y = u * 86;
+        ctx.fillStyle = "rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(x, y + u * 4, u * 13, u * 4, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.ellipse(x, y + u * 3, u * 13, u * 4, 0, 0, 6.283); ctx.fill();
+        if (i === active) { ctx.strokeStyle = "#2de2c5"; ctx.lineWidth = u * .9; ctx.beginPath(); ctx.ellipse(x, y + u * 3, u * 14, u * 5, 0, 0, 6.283); ctx.stroke(); }
+        burger(x, y + u * 1.5, u * 7, p);
+        hits.push({ x: x - u * 14, y: y - u * 12, w: u * 28, h: u * 20, a: { t: "plate", i } });
+      });
+      // Zutaten
+      const bins = [["bun", "Brötchen"], ["patty", "Patty"], ["salad", "Salat"], ["sauce", "Soße"], ["friesbin", "Pommes"], ["cup", "Becher"], ["trash", "Müll"]];
+      const lv = level();
+      const vis = bins.filter(b => !((b[0] === "sauce" && lv < 3) || (b[0] === "friesbin" && lv < 2) || (b[0] === "cup" && lv < 3)) || mode !== "schicht");
+      const bw = 100 / vis.length;
+      vis.forEach(([k, label], j) => {
+        const x = u * (bw * j + bw / 2) + shakeX(k, now), y = u * 112;
+        ctx.fillStyle = "rgba(0,0,0,.2)"; rr(x - u * bw * .44, y - u * 11, u * bw * .88, u * 22, u * 3); ctx.fill();
+        ctx.fillStyle = T.steel; rr(x - u * bw * .44, y - u * 12, u * bw * .88, u * 22, u * 3); ctx.fill();
+        const s = u * Math.min(5, bw * .32);
+        if (k === "bun") { bun(x, y - u * 1, s, true); bun(x, y + u * 1, s, false); }
+        else if (k === "patty") patty(x, y - u, s);
+        else if (k === "salad") { ctx.fillStyle = "#5bbf4a"; ctx.beginPath(); ctx.arc(x, y - u, s * .9, 0, 6.283); ctx.fill(); ctx.fillStyle = "#8fdc7a"; ctx.beginPath(); ctx.arc(x - s * .3, y - u * 1.6, s * .4, 0, 6.283); ctx.fill(); }
+        else if (k === "sauce") { ctx.fillStyle = "#e03131"; rr(x - s * .4, y - s * 1.3, s * .8, s * 1.8, s * .3); ctx.fill(); ctx.fillStyle = "#fff"; rr(x - s * .2, y - s * 1.7, s * .4, s * .5, s * .1); ctx.fill(); }
+        else if (k === "friesbin") friesBox(x, y + u, s * .9);
+        else if (k === "cup") cup(x, y, s * .9, 0);
+        else if (k === "trash") { ctx.fillStyle = "#6b6f80"; rr(x - s * .6, y - s * .8, s * 1.2, s * 1.6, s * .2); ctx.fill(); ctx.fillStyle = "#8a8fa3"; rr(x - s * .8, y - s * 1.05, s * 1.6, s * .35, s * .15); ctx.fill(); }
+        ctx.fillStyle = "#2b2a40"; ctx.font = `600 ${Math.max(8, Math.min(u * 2.6, u * bw * .17))}px Outfit, sans-serif`; ctx.textAlign = "center"; ctx.fillText(label, x, y + u * 8.4, u * bw * .86);
+        hits.push({ x: x - u * bw * .46, y: y - u * 13, w: u * bw * .92, h: u * 24, a: { t: k } });
+      });
+      // Popups
+      pops = pops.filter(p => now - p.t < 900);
+      pops.forEach(p => { const k = (now - p.t) / 900; ctx.globalAlpha = 1 - k; ctx.fillStyle = p.c; ctx.font = `400 ${u * 5}px Bungee, Impact, sans-serif`; ctx.textAlign = "center"; ctx.fillText(p.text, p.x, p.y - k * u * 6); ctx.globalAlpha = 1; });
+    }
+    function loop(t) {
+      const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
+      if (state === "play") { update(dt); if (mode === "schicht") el("im-mid").textContent = Math.ceil(Math.max(0, timeLeft)) + " s"; }
+      draw();
+      raf = requestAnimationFrame(loop);
+    }
+
+    function chips(obj, current, key) {
+      return Object.keys(obj).map(k => `<button class="chip" data-${key}="${k}" aria-pressed="${k === current}">${obj[k].name}</button>`).join("");
+    }
+    function start() { if (mode !== "schicht") coins = 0; reset(); state = "play"; ov.hidden = true; btnPause.textContent = "Pause"; lastT = performance.now(); }
+    function pause() {
+      if (state === "play") { state = "pause"; btnPause.textContent = "Weiter"; panelPause(); }
+      else if (state === "pause") resume();
+    }
+    function resume() { state = "play"; ov.hidden = true; btnPause.textContent = "Pause"; lastT = performance.now(); }
+    function endDay() {
+      state = "over"; ov.hidden = false;
+      const ok = dayCoins >= goal();
+      if (dayCoins > best()) store.set("imb_best_schicht", dayCoins);
+      if (ok) {
+        const left = Object.keys(UPGRADES).filter(k => !ups[k]);
+        const pick = left.sort(() => Math.random() - .5).slice(0, 2);
+        ov.innerHTML = `<div class="panel"><h3>Tag ${day} geschafft!</h3><p class="big-score">${dayCoins} €</p>
+          <p style="margin:0;color:var(--muted)">${served} Gäste satt, ${angry} sauer. Ziel war ${goal()} €.</p>
+          ${pick.length ? '<span class="opt-label">Such dir ein Upgrade aus</span>' + pick.map(k => `<button class="chip" style="width:100%;text-align:left" data-up="${k}"><b>${UPGRADES[k].name}</b><br><small>${UPGRADES[k].desc}</small></button>`).join("") : '<button class="btn-big" id="im-next">Nächster Tag</button>'}
+        </div>`;
+        const next = () => { day++; store.set("imb_day", day); start(); };
+        ov.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { ups[b.dataset.up] = true; store.set("imb_ups", ups); next(); });
+        if (el("im-next")) el("im-next").onclick = next;
+      } else {
+        ov.innerHTML = `<div class="panel"><h3>Ziel verpasst</h3><p class="big-score">${dayCoins} €</p>
+          <p style="margin:0;color:var(--muted)">Du brauchst ${goal()} €. ${served} Gäste satt, ${angry} sauer.</p>
+          <div class="row"><button class="btn-big" id="im-again">Tag ${day} nochmal</button></div>
+          <div class="row"><button class="btn-ghost" id="im-menu">Modus und Hintergrund</button></div></div>`;
+        el("im-again").onclick = start; el("im-menu").onclick = panelMenu;
+      }
+    }
+    function over() {
+      state = "over";
+      const isRecord = coins > best(); if (isRecord) store.set("imb_best_" + mode, coins);
+      updateHud(); ov.hidden = false;
+      ov.innerHTML = `<div class="panel"><h3>Laden zu!</h3><p class="big-score">${coins} €</p>
+        <p style="margin:0;color:var(--muted)">${isRecord && coins > 0 ? "Neuer Rekord!" : "Rekord: " + best() + " €"} ${served} Gäste satt.</p>
+        <div class="row"><button class="btn-big" id="im-again">Nochmal</button></div>
+        <div class="row"><button class="btn-ghost" id="im-menu">Modus und Hintergrund</button></div></div>`;
+      el("im-again").onclick = start; el("im-menu").onclick = panelMenu; el("im-again").focus();
+    }
+    function panelMenu() {
+      state = "menu"; btnPause.textContent = "Pause"; coins = 0; reset();
+      ov.hidden = false;
+      const upList = Object.keys(ups).filter(k => ups[k]).map(k => UPGRADES[k].name).join(", ");
+      ov.innerHTML = `<div class="panel"><h3>Imbiss-Rush</h3>
+        <span class="opt-label">Modus</span>
+        <div class="chips">${chips(MODES, mode, "imode")}</div>
+        <p class="chip-desc" id="im-mode-desc">${MODES[mode].desc}</p>
+        <span class="opt-label">Hintergrund</span>
+        <div class="chips">${chips(THEMES, theme, "itheme")}</div>
+        <button class="btn-big" id="im-start">Start</button>
+        <p class="chip-desc" style="text-align:center;justify-self:center">Schicht: Tag ${day}${upList ? ". Upgrades: " + upList : ""}</p>
+      </div>`;
+      ov.querySelectorAll("[data-imode]").forEach(b => b.onclick = () => {
+        mode = b.dataset.imode; store.set("imb_mode", mode);
+        ov.querySelectorAll("[data-imode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+        el("im-mode-desc").textContent = MODES[mode].desc; reset();
+      });
+      ov.querySelectorAll("[data-itheme]").forEach(b => b.onclick = () => {
+        theme = b.dataset.itheme; store.set("imb_theme", theme);
+        ov.querySelectorAll("[data-itheme]").forEach(x => x.setAttribute("aria-pressed", x === b));
+      });
+      el("im-start").onclick = start;
+    }
+    function panelPause() {
+      ov.hidden = false;
+      ov.innerHTML = `<div class="panel"><h3>Pause</h3>
+        <div class="row"><button class="btn-big" id="im-resume">Weiter</button></div>
+        <div class="row"><button class="btn-ghost" id="im-quit">Aufhören</button></div></div>`;
+      el("im-resume").onclick = resume; el("im-quit").onclick = panelMenu;
+    }
+    btnPause.addEventListener("click", () => { if (state === "play" || state === "pause") pause(); });
+    document.addEventListener("keydown", e => { if (el("screen-imbiss").hidden) return; if (e.key === " " && (state === "play" || state === "pause")) { e.preventDefault(); pause(); } });
+    window.addEventListener("resize", () => { if (!el("screen-imbiss").hidden) resize(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && state === "play") pause(); });
+    return {
+      enter() { resize(); if (state !== "pause") panelMenu(); cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop); },
+      leave() { cancelAnimationFrame(raf); raf = null; if (state === "play") { state = "pause"; btnPause.textContent = "Weiter"; panelPause(); } },
+      _dbg() { return { state, guests, plates, grill, coins, dayCoins, hits }; }
+    };
+  })();
+
+  window.__imb = Imbiss;
   // ---------- Klick-Effekte ----------
   (function () {
     const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
