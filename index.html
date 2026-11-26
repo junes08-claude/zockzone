@@ -1458,12 +1458,16 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       solo: { name: "Solo", desc: "Keine Gegner, aber nur 60 Sekunden. Wie viel schaffst du?", bots: 0, goal: 0, tick: 95, time: 60 }
     };
     const THEMES = {
-      nacht: { name: "Nacht", bg: "#1d1740", grid: "#241d4d", trailA: .55 },
-      papier: { name: "Papier", bg: "#f6f1e7", grid: "#ebe3d3", trailA: .5 },
-      wiese: { name: "Wiese", bg: "#86cc63", grid: "#7cc35a", trailA: .6 },
-      neon: { name: "Neon", bg: "#05040f", grid: "#0f0c24", trailA: .7, glow: true }
+      nacht: { name: "Nacht", bg: "#1d1740", grid: "#221b48", trailA: .45, mix: .45 },
+      papier: { name: "Papier", bg: "#f6f1e7", grid: "#efe8da", trailA: .45, mix: .5 },
+      wiese: { name: "Wiese", bg: "#7fae68", grid: "#78a661", trailA: .5, mix: .45 },
+      neon: { name: "Neon", bg: "#0b0a18", grid: "#100e22", trailA: .55, mix: .5, glow: true }
     };
-    const COLORS = ["#2de2c5", "#ff4f79", "#ffd23f", "#8f7bff", "#ff9a3d", "#5ed36b", "#4fd1ff"];
+    const COLORS = ["#3cc9b2", "#e8667f", "#e3c25a", "#8a7de0", "#e3925a", "#67b872", "#5bb6dd"];
+    // Gebietsfarbe: Spielerfarbe mit dem Hintergrund gemischt, damit grosse Flaechen nicht blenden
+    function mixHex(a, b, t) { const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16); const m = (s) => Math.round(((A >> s) & 255) * (1 - t) + ((B >> s) & 255) * t); return `rgb(${m(16)},${m(8)},${m(0)})`; }
+    const areaCache = {};
+    function areaColor(p) { const T = THEMES[theme], k = theme + p.id; return areaCache[k] || (areaCache[k] = mixHex(p.color, T.bg, T.mix)); }
     const NAMES = ["Du", "Blitz", "Krümel", "Lola", "Pixel", "Bruno", "Turbo-Tom"];
     const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
     const cv = document.getElementById("rk-cv"), ctx = cv.getContext("2d"), ov = document.getElementById("rk-ov");
@@ -1632,18 +1636,18 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
           const o = own[y][x];
           if (o < 0) { x++; continue; }
           let e = x + 1; while (e < N && own[y][e] === o) e++;
-          ctx.fillStyle = players[o].color; ctx.fillRect(x * cell, y * cell, (e - x) * cell + .5, cell + .5);
+          ctx.fillStyle = areaColor(players[o]); ctx.fillRect(x * cell, y * cell, (e - x) * cell + .5, cell + .5);
           x = e;
         }
       }
       // frisch eroberte Flaeche blitzt kurz auf
       if (capFx && now - capFx.t < 450) {
-        ctx.globalAlpha = .45 * (1 - (now - capFx.t) / 450); ctx.fillStyle = "#ffffff";
+        ctx.globalAlpha = .22 * (1 - (now - capFx.t) / 450); ctx.fillStyle = "#ffffff";
         capFx.cells.forEach(([x, y]) => ctx.fillRect(x * cell, y * cell, cell, cell));
         ctx.globalAlpha = 1;
       }
       // Kanten der Gebiete etwas dunkler fuer Tiefe
-      ctx.fillStyle = "rgba(0,0,0,.18)";
+      ctx.fillStyle = "rgba(0,0,0,.12)";
       for (let y = 0; y < N - 1; y++) for (let x = 0; x < N; x++) { const o = own[y][x]; if (o >= 0 && own[y + 1][x] !== o) ctx.fillRect(x * cell, (y + 1) * cell, cell, cell * .3); }
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const t = trail[y][x];
@@ -1653,7 +1657,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (!p.alive) return;
         const ix = p.px + (p.x - p.px) * prog, iy = p.py + (p.y - p.py) * prog;
         const cx = ix * cell + cell / 2, cy = iy * cell + cell / 2, r = cell * .85;
-        if (T.glow) { ctx.globalAlpha = .3; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(cx, cy, r * 1.9, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
+        if (T.glow) { ctx.globalAlpha = .15; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(cx, cy, r * 1.9, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
         ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - r + 1.5, cy - r + 3, r * 2, r * 2, r * .5) : ctx.rect(cx - r, cy - r, r * 2, r * 2); ctx.fill();
         ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * .5) : ctx.rect(cx - r, cy - r, r * 2, r * 2); ctx.fill();
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
