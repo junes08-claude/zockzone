@@ -333,9 +333,12 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     set(k, v) { try { localStorage.setItem("zz_" + k, JSON.stringify(v)); } catch (e) {} }
   };
 
+  // Bildschaerfe begrenzen: ueber 2x sieht man kaum Unterschied, kostet aber viel Rechenzeit
+  function DPR() { return Math.min(2, window.devicePixelRatio || 1); }
+
   // ---------- Hintergrund-Cache ----------
   function bgCache(w, h, paint) {
-    const dpr = window.devicePixelRatio || 1, c = document.createElement("canvas");
+    const dpr = DPR(), c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
     const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); paint(g);
     return c;
@@ -416,7 +419,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const h = Math.max(260, window.innerHeight - 230);
       const s = Math.floor(Math.min(w, h) / N) * N;
       size = Math.max(N * 10, s); cell = size / N;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = DPR();
       cv.style.width = size + "px"; cv.style.height = size + "px";
       cv.width = size * dpr; cv.height = size * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -674,7 +677,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const w = Math.min(wrap.clientWidth || 400, 480);
       const h = Math.max(380, window.innerHeight - 220);
       W = Math.floor(Math.min(w, h / 1.4) / N) * N; cell = W / N; trayH = Math.round(W * 0.4);
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = DPR();
       cv.style.width = W + "px"; cv.style.height = (W + trayH) + "px";
       cv.width = W * dpr; cv.height = (W + trayH) * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -944,7 +947,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const wrap = document.querySelector("#screen-turm .game-wrap");
       const w = Math.min(wrap.clientWidth || 400, 440), h = Math.max(380, window.innerHeight - 220);
       W = Math.floor(Math.min(w, h / 1.45)); H = Math.round(W * 1.45);
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = DPR();
       cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       el("ts-hud").style.maxWidth = W + "px";
@@ -1028,21 +1031,39 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       parts = parts.filter(p => p.t < .9);
     }
     // Zeichnen
+    // Pfade werden gesammelt und pro Farbe nur einmal gefuellt (spart viele Zeichenaufrufe)
     function sector(cx, cy, r0, r1, k, a0, a1) {
-      const n = 8; ctx.beginPath();
-      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * k * Math.sin(a)); }
+      const n = Math.max(3, Math.ceil((a1 - a0) * 14));
+      ctx.moveTo(cx + r1 * Math.cos(a0), cy + r1 * k * Math.sin(a0));
+      for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * k * Math.sin(a)); }
       for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; ctx.lineTo(cx + r0 * Math.cos(a), cy + r0 * k * Math.sin(a)); }
-      ctx.closePath(); ctx.fill();
+      ctx.closePath();
     }
     function side(cx, cy, r1, k, T, a0, a1) {
-      const n = 8; ctx.beginPath();
-      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * k * Math.sin(a)); }
+      const n = Math.max(3, Math.ceil((a1 - a0) * 14));
+      ctx.moveTo(cx + r1 * Math.cos(a0), cy + r1 * k * Math.sin(a0));
+      for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * k * Math.sin(a)); }
       for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; ctx.lineTo(cx + r1 * Math.cos(a), cy + T + r1 * k * Math.sin(a)); }
-      ctx.closePath(); ctx.fill();
+      ctx.closePath();
     }
     function clipHalf(a0, a1, front, fn) {
       const h0 = front ? 0 : Math.PI, h1 = front ? Math.PI : TAU;
       for (const off of [-TAU, 0, TAU]) { const s = Math.max(a0 + off, h0), e = Math.min(a1 + off, h1); if (e > s) fn(s, e); }
+    }
+    // Zusammenhaengende Stuecke gleicher Art zu einem Bogen zusammenfassen
+    function runs(r) {
+      if (r._runs) return r._runs;
+      const out = []; let start = 0;
+      while (start < SL && r.s[start] === r.s[(start + SL - 1) % SL]) start++;
+      if (start === SL) start = 0;
+      let j = 0;
+      while (j < SL) {
+        const t = r.s[(start + j) % SL]; let len = 1;
+        while (j + len < SL && r.s[(start + j + len) % SL] === t) len++;
+        if (t !== 1) out.push({ t, j: start + j, len });
+        j += len;
+      }
+      return (r._runs = out);
     }
     function drawRings(front, now) {
       const u = U(), T = THEMES[theme], cx = W / 2;
@@ -1052,15 +1073,24 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         let alpha = 1, grow = 1;
         if (r.gone) { const k = (now - r.gone) / 350; if (k >= 1) continue; alpha = 1 - k; grow = 1 + k * .5; }
         ctx.globalAlpha = alpha;
-        for (let j = 0; j < SL; j++) {
-          const t = r.s[j]; if (t === 1) continue;
-          let a0 = j * STEP + theta, a1 = a0 + STEP;
-          a0 = ((a0 % TAU) + TAU) % TAU; a1 = a0 + STEP;
-          const top = t === 2 ? T.danger : t === 3 ? T.goal : T.ring, sd = t === 2 ? T.dside : t === 3 ? T.goal : T.side;
-          clipHalf(a0, a1, front, (s, e) => {
-            if (front) { ctx.fillStyle = sd; side(cx, sy, u.rout * grow, u.k, u.T, s, e); }
-            ctx.fillStyle = top; sector(cx, sy, u.rin, u.rout * grow, u.k, s, e);
-          });
+        const rs = runs(r);
+        for (let pass = front ? 0 : 1; pass < 2; pass++) {
+          for (const t of [0, 2, 3]) {
+            let any = false;
+            for (const q of rs) {
+              if (q.t !== t) continue;
+              let a0 = q.j * STEP + theta; a0 = ((a0 % TAU) + TAU) % TAU; const a1 = a0 + q.len * STEP;
+              clipHalf(a0, a1, front, (s, e) => {
+                if (!any) { ctx.beginPath(); any = true; }
+                if (pass === 0) side(cx, sy, u.rout * grow, u.k, u.T, s, e);
+                else sector(cx, sy, u.rin, u.rout * grow, u.k, s, e);
+              });
+            }
+            if (any) {
+              ctx.fillStyle = pass === 0 ? (t === 2 ? T.dside : t === 3 ? T.goal : T.side) : (t === 2 ? T.danger : t === 3 ? T.goal : T.ring);
+              ctx.fill();
+            }
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -1253,7 +1283,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const wrap = document.querySelector("#screen-stau .game-wrap");
       const w = Math.min(wrap.clientWidth || 400, 520), h = Math.max(300, window.innerHeight - 230);
       W = Math.floor(Math.min(w, h)); cell = W / (G + 1);
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = DPR();
       cv.style.width = W + "px"; cv.style.height = W + "px"; cv.width = W * dpr; cv.height = W * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       el("pc-hud").style.maxWidth = W + "px";
@@ -1514,7 +1544,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const wrap = document.querySelector("#screen-revier .game-wrap");
       const w = Math.min(wrap.clientWidth || 400, 560), h = Math.max(320, window.innerHeight - 200);
       W = Math.floor(Math.min(w, h)); cell = W / N;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = DPR();
       cv.style.width = W + "px"; cv.style.height = W + "px"; cv.width = W * dpr; cv.height = W * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       el("rk-hud").style.maxWidth = W + "px";
@@ -1830,7 +1860,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     const MAXLV = 12;
     const FACES = ["#f2c6a0", "#d9a37a", "#a8714f", "#7a4b33", "#f5d5b8"];
     const SHIRTS = ["#ff4f79", "#2de2c5", "#8f7bff", "#ffd23f", "#5ed36b", "#4fd1ff", "#ff9a3d"];
-    const cv = document.getElementById("im-cv"), ctx = cv.getContext("2d"), ov = document.getElementById("im-ov");
+    const cv = document.getElementById("im-cv"), ov = document.getElementById("im-ov");
+    let ctx = cv.getContext("2d");
     const el = id => document.getElementById(id), btnPause = el("im-pause");
     let mode = store.get("imb_mode", "schicht"); if (!MODES[mode]) mode = "schicht";
     let theme = store.get("imb_theme", "imbiss"); if (!THEMES[theme]) theme = "imbiss";
@@ -1864,7 +1895,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const wrap = document.querySelector("#screen-imbiss .game-wrap");
       const w = Math.min(wrap.clientWidth || 400, 480), h = Math.max(420, window.innerHeight - 200);
       W = Math.floor(Math.min(w, h / 1.58)); H = Math.round(W * 1.58);
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = DPR();
       cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       el("im-hud").style.maxWidth = W + "px";
@@ -2050,15 +2081,90 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     }
     function ring(x, y, r, k, col) { ctx.strokeStyle = col; ctx.lineWidth = r * .22; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 6.283 * k); ctx.stroke(); }
     function shakeX(id, now) { return wig && wig.id === id && now - wig.t < 300 ? Math.sin((now - wig.t) / 25) * 4 * (1 - (now - wig.t) / 300) : 0; }
-    function draw() {
-      if (!grill) return;
-      const T = THEMES[theme], now = performance.now(), u = W / 100;
-      hits = [];
+    // Unveraenderliche Teile (Wand, Theke, Geraete-Rahmen, Zutatenkisten) werden einmal
+    // vorgezeichnet und dann nur noch als Bild kopiert. Das macht das Spiel auf Handys flüssiger.
+    let stCache = null, stKey = "";
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => { stKey = ""; });
+    function withCtx(g, fn) { const real = ctx; ctx = g; try { fn(); } finally { ctx = real; } }
+    function statics(T, u) {
+      const key = [W, H, theme, pname, ["frit", "zapf", "sauce", "kaese", "hotdog", "eis"].map(has).join()].join("|");
+      if (key === stKey && stCache) return stCache;
+      stKey = key;
+      const wall = bgCache(W, u * 40, g => withCtx(g, () => {
       // Wand mit Streifen
       ctx.fillStyle = T.wall; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = T.wall2; for (let x = 0; x < W; x += u * 10) ctx.fillRect(x, 0, u * 5, u * 40);
       // Markise
       for (let i = 0; i < 10; i++) { ctx.fillStyle = i % 2 ? "#ffffff" : "#ff4f79"; ctx.beginPath(); ctx.moveTo(i * u * 10, 0); ctx.lineTo((i + 1) * u * 10, 0); ctx.lineTo((i + 1) * u * 10, u * 5); ctx.arc(i * u * 10 + u * 5, u * 5, u * 5, 0, Math.PI); ctx.fill(); }
+      }));
+      const counter = bgCache(W, H - u * 40, g => withCtx(g, () => {
+        ctx.translate(0, -u * 40);
+      // Theke
+      ctx.fillStyle = T.counterTop; ctx.fillRect(0, u * 40, W, u * 4);
+      ctx.fillStyle = T.counter; ctx.fillRect(0, u * 44, W, H - u * 44);
+      ctx.fillStyle = "rgba(0,0,0,.12)"; for (let x = 0; x < W; x += u * 8) ctx.fillRect(x, u * 44, u * .5, H);
+      // Grill
+      ctx.fillStyle = "#3a3a44"; rr(u * 3, u * 48, u * 48, u * 26, u * 3); ctx.fill();
+      ctx.fillStyle = "#26262e"; rr(u * 5, u * 50, u * 44, u * 22, u * 2); ctx.fill();
+      ctx.strokeStyle = "#4a4a55"; ctx.lineWidth = u * .6; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(u * 6, u * (52 + i * 3)); ctx.lineTo(u * 48, u * (52 + i * 3)); ctx.stroke(); }
+      // Schild mit Spielername
+      if (pname) {
+        const label = (/[sßxz]$/i.test(pname) ? pname + "’" : pname + "s") + " Imbiss";
+        ctx.font = `400 ${u * 4.2}px Bungee, Impact, sans-serif`; ctx.textAlign = "center";
+        const tw = Math.min(ctx.measureText(label).width, u * 80);
+        ctx.fillStyle = "#2e2560"; rr(W / 2 - tw / 2 - u * 3, u * 147, tw + u * 6, u * 8, u * 2.5); ctx.fill();
+        ctx.fillStyle = "#ffd23f"; ctx.fillText(label, W / 2, u * 152.5, u * 80);
+      }
+      function locked(x, y, w, h, name) {
+        ctx.save(); ctx.setLineDash([u * 1.5, u * 1.2]); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = u * .6;
+        rr(x, y, w, h, u * 3); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.textAlign = "center"; ctx.font = `600 ${Math.max(9, u * 2.6)}px Outfit, sans-serif`;
+        ctx.fillText(name, x + w / 2, y + h / 2 - u, w - u * 2); ctx.fillText("im Laden", x + w / 2, y + h / 2 + u * 3, w - u * 2);
+      }
+      if (!has("frit")) locked(u * 54, u * 48, u * 24, u * 26, "Fritteuse");
+      else { ctx.fillStyle = T.steel; rr(u * 54, u * 48, u * 24, u * 26, u * 3); ctx.fill(); }
+      if (!has("zapf")) locked(u * 81, u * 46, u * 16, u * 28, "Soda");
+      else { ctx.fillStyle = T.steelD; rr(u * 81, u * 46, u * 16, u * 28, u * 3); ctx.fill(); ctx.fillStyle = "#2e2560"; rr(u * 83, u * 48, u * 12, u * 5, u * 1.5); ctx.fill(); }
+      if (!has("hotdog")) locked(u * 3, u * 97, u * 46, u * 21, "Hotdog-Grill");
+      else {
+        ctx.fillStyle = "#3a3a44"; rr(u * 3, u * 97, u * 46, u * 21, u * 3); ctx.fill();
+        ctx.fillStyle = "#8d8d99"; for (let k = 0; k < 6; k++) { rr(u * 6, u * (100 + k * 2.8), u * 40, u * 1.4, u * .7); ctx.fill(); }
+      }
+      if (!has("eis")) locked(u * 52, u * 97, u * 45, u * 21, "Eismaschine");
+      else {
+        ctx.fillStyle = "#ffe0ef"; rr(u * 52, u * 97, u * 45, u * 21, u * 3); ctx.fill();
+        ctx.fillStyle = "#ff9ec4"; rr(u * 54, u * 98.5, u * 41, u * 3, u * 1.5); ctx.fill();
+      }
+      }));
+      const bins = [["bun", "Brötchen"], ["patty", "Patty"], ["salad", "Salat"], ["cheese", "Käse"], ["sauce", "Soße"], ["friesbin", "Pommes"], ["cup", "Becher"], ["trash", "Müll"]];
+      const vis = bins.filter(b => (b[0] !== "sauce" || has("sauce")) && (b[0] !== "cheese" || has("kaese")) && (b[0] !== "friesbin" || has("frit")) && (b[0] !== "cup" || has("zapf")));
+      const bw = 100 / vis.length, sprites = {};
+      vis.forEach(([k, label], j) => {
+        sprites[k] = bgCache(u * bw, u * 26, g => withCtx(g, () => {
+          ctx.translate(-(u * (bw * j + bw / 2) - u * bw / 2), -(u * 133 - u * 13));
+          const x = u * (bw * j + bw / 2), y = u * 133;
+          ctx.fillStyle = "rgba(0,0,0,.2)"; rr(x - u * bw * .44, y - u * 11, u * bw * .88, u * 22, u * 3); ctx.fill();
+          ctx.fillStyle = T.steel; rr(x - u * bw * .44, y - u * 12, u * bw * .88, u * 22, u * 3); ctx.fill();
+          const s = u * Math.min(5, bw * .32);
+          if (k === "bun") { bun(x, y - u * 1, s, true); bun(x, y + u * 1, s, false); }
+          else if (k === "patty") patty(x, y - u, s);
+          else if (k === "salad") { ctx.fillStyle = "#5bbf4a"; ctx.beginPath(); ctx.arc(x, y - u, s * .9, 0, 6.283); ctx.fill(); ctx.fillStyle = "#8fdc7a"; ctx.beginPath(); ctx.arc(x - s * .3, y - u * 1.6, s * .4, 0, 6.283); ctx.fill(); }
+          else if (k === "cheese") { ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.moveTo(x - s, y + s * .4); ctx.lineTo(x + s, y + s * .4); ctx.lineTo(x + s * .6, y - s * .7); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#e8a92a"; ctx.beginPath(); ctx.arc(x + s * .1, y, s * .18, 0, 6.283); ctx.arc(x + s * .5, y + s * .15, s * .12, 0, 6.283); ctx.fill(); }
+          else if (k === "sauce") { ctx.fillStyle = "#e03131"; rr(x - s * .4, y - s * 1.3, s * .8, s * 1.8, s * .3); ctx.fill(); ctx.fillStyle = "#fff"; rr(x - s * .2, y - s * 1.7, s * .4, s * .5, s * .1); ctx.fill(); }
+          else if (k === "friesbin") friesBox(x, y + u, s * .9);
+          else if (k === "cup") cup(x, y, s * .9, 0);
+          else if (k === "trash") { ctx.fillStyle = "#6b6f80"; rr(x - s * .6, y - s * .8, s * 1.2, s * 1.6, s * .2); ctx.fill(); ctx.fillStyle = "#8a8fa3"; rr(x - s * .8, y - s * 1.05, s * 1.6, s * .35, s * .15); ctx.fill(); }
+          ctx.fillStyle = "#2b2a40"; ctx.font = `600 ${Math.max(8, Math.min(u * 2.6, u * bw * .17))}px Outfit, sans-serif`; ctx.textAlign = "center"; ctx.fillText(label, x, y + u * 8.4, u * bw * .86);
+        }));
+      });
+      return (stCache = { wall, counter, bins: sprites });
+    }
+    function draw() {
+      if (!grill) return;
+      const T = THEMES[theme], now = performance.now(), u = W / 100;
+      hits = [];
+      const st = statics(T, u);
+      ctx.drawImage(st.wall, 0, 0, W, u * 40);
       // Gaeste
       guests.forEach((g, i) => {
         if (!g) return;
@@ -2099,14 +2205,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         }
         ctx.restore();
       });
-      // Theke
-      ctx.fillStyle = T.counterTop; ctx.fillRect(0, u * 40, W, u * 4);
-      ctx.fillStyle = T.counter; ctx.fillRect(0, u * 44, W, H - u * 44);
-      ctx.fillStyle = "rgba(0,0,0,.12)"; for (let x = 0; x < W; x += u * 8) ctx.fillRect(x, u * 44, u * .5, H);
-      // Grill
-      ctx.fillStyle = "#3a3a44"; rr(u * 3, u * 48, u * 48, u * 26, u * 3); ctx.fill();
-      ctx.fillStyle = "#26262e"; rr(u * 5, u * 50, u * 44, u * 22, u * 2); ctx.fill();
-      ctx.strokeStyle = "#4a4a55"; ctx.lineWidth = u * .6; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(u * 6, u * (52 + i * 3)); ctx.lineTo(u * 48, u * (52 + i * 3)); ctx.stroke(); }
+      ctx.drawImage(st.counter, 0, u * 40, W, H - u * 40);
       grill.forEach((s, i) => {
         const x = u * (12 + i * 15) + shakeX("grill" + i, now), y = u * 61;
         hits.push({ x: x - u * 7, y: y - u * 9, w: u * 14, h: u * 18, a: { t: "grill", i } });
@@ -2117,23 +2216,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         else if (s.t < ct + burnT) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 7, u * 2, 0, 6.283); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `700 ${u * 3}px Outfit,sans-serif`; ctx.textAlign = "center"; ctx.fillText("✓", x, y - u * 6); if (s.t > ct + burnT * .6) ring(x, y - u * 7, u * 2.8, (s.t - ct) / burnT, "#e03131"); }
         else { ctx.fillStyle = "rgba(120,120,120,.5)"; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x - u * 2 + k * u * 2, y - u * 6 - ((now / 20 + k * 30) % 40) / 10 * u, u * 1.5, 0, 6.283); ctx.fill(); } }
       });
-      // Schild mit Spielername
-      if (pname) {
-        const label = (/[sßxz]$/i.test(pname) ? pname + "’" : pname + "s") + " Imbiss";
-        ctx.font = `400 ${u * 4.2}px Bungee, Impact, sans-serif`; ctx.textAlign = "center";
-        const tw = Math.min(ctx.measureText(label).width, u * 80);
-        ctx.fillStyle = "#2e2560"; rr(W / 2 - tw / 2 - u * 3, u * 147, tw + u * 6, u * 8, u * 2.5); ctx.fill();
-        ctx.fillStyle = "#ffd23f"; ctx.fillText(label, W / 2, u * 152.5, u * 80);
-      }
-      function locked(x, y, w, h, name) {
-        ctx.save(); ctx.setLineDash([u * 1.5, u * 1.2]); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = u * .6;
-        rr(x, y, w, h, u * 3); ctx.stroke(); ctx.restore();
-        ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.textAlign = "center"; ctx.font = `600 ${Math.max(9, u * 2.6)}px Outfit, sans-serif`;
-        ctx.fillText(name, x + w / 2, y + h / 2 - u, w - u * 2); ctx.fillText("im Laden", x + w / 2, y + h / 2 + u * 3, w - u * 2);
-      }
       // Fritteuse
-      if (!has("frit")) locked(u * 54, u * 48, u * 24, u * 26, "Fritteuse");
-      else ctx.fillStyle = T.steel, rr(u * 54, u * 48, u * 24, u * 26, u * 3), ctx.fill();
       if (has("frit")) fryer.forEach((s, i) => {
         const x = u * (60 + i * 12) + shakeX("fryer" + i, now), y = u * 63;
         ctx.fillStyle = "#e3a32a"; rr(x - u * 5, y - u * 8, u * 10, u * 16, u * 2); ctx.fill();
@@ -2147,8 +2230,6 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         else if (s.t < ft + fryBurn) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 12, u * 2, 0, 6.283); ctx.fill(); }
       });
       // Getraenke
-      if (!has("zapf")) locked(u * 81, u * 46, u * 16, u * 28, "Soda");
-      else { ctx.fillStyle = T.steelD; rr(u * 81, u * 46, u * 16, u * 28, u * 3); ctx.fill(); ctx.fillStyle = "#2e2560"; rr(u * 83, u * 48, u * 12, u * 5, u * 1.5); ctx.fill(); }
       if (has("zapf")) drinks.forEach((s, i) => {
         const n = drinks.length, x = u * (89 + (n > 1 ? (i ? 3.5 : -3.5) : 0)) + shakeX("drink" + i, now), y = u * 66;
         hits.push({ x: x - u * (n > 1 ? 3.5 : 6), y: y - u * 12, w: u * (n > 1 ? 7 : 12), h: u * 20, a: { t: "drink", i } });
@@ -2167,10 +2248,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         hits.push({ x: x - u * 14, y: y - u * 12, w: u * 28, h: u * 20, a: { t: "plate", i } });
       });
       // Hotdog-Grill und Eismaschine
-      if (!has("hotdog")) locked(u * 3, u * 97, u * 46, u * 21, "Hotdog-Grill");
-      else {
-        ctx.fillStyle = "#3a3a44"; rr(u * 3, u * 97, u * 46, u * 21, u * 3); ctx.fill();
-        ctx.fillStyle = "#8d8d99"; for (let k = 0; k < 6; k++) { rr(u * 6, u * (100 + k * 2.8), u * 40, u * 1.4, u * .7); ctx.fill(); }
+      if (has("hotdog")) {
         hots.forEach((s, i) => {
           const x = u * (15 + i * 22) + shakeX("hot" + i, now), y = u * 108;
           hits.push({ x: x - u * 10, y: y - u * 10, w: u * 20, h: u * 20, a: { t: "hot", i } });
@@ -2180,10 +2258,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
           else if (s.t < hotT + hotBurn) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 6, u * 2, 0, 6.283); ctx.fill(); }
         });
       }
-      if (!has("eis")) locked(u * 52, u * 97, u * 45, u * 21, "Eismaschine");
-      else {
-        ctx.fillStyle = "#ffe0ef"; rr(u * 52, u * 97, u * 45, u * 21, u * 3); ctx.fill();
-        ctx.fillStyle = "#ff9ec4"; rr(u * 54, u * 98.5, u * 41, u * 3, u * 1.5); ctx.fill();
+      if (has("eis")) {
         ices.forEach((s, i) => {
           const x = u * (63 + i * 22) + shakeX("ice" + i, now), y = u * 110;
           hits.push({ x: x - u * 10, y: y - u * 12, w: u * 20, h: u * 21, a: { t: "ice", i } });
@@ -2197,20 +2272,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const bins = [["bun", "Brötchen"], ["patty", "Patty"], ["salad", "Salat"], ["cheese", "Käse"], ["sauce", "Soße"], ["friesbin", "Pommes"], ["cup", "Becher"], ["trash", "Müll"]];
       const vis = bins.filter(b => (b[0] !== "sauce" || has("sauce")) && (b[0] !== "cheese" || has("kaese")) && (b[0] !== "friesbin" || has("frit")) && (b[0] !== "cup" || has("zapf")));
       const bw = 100 / vis.length;
-      vis.forEach(([k, label], j) => {
-        const x = u * (bw * j + bw / 2) + shakeX(k, now), y = u * 133;
-        ctx.fillStyle = "rgba(0,0,0,.2)"; rr(x - u * bw * .44, y - u * 11, u * bw * .88, u * 22, u * 3); ctx.fill();
-        ctx.fillStyle = T.steel; rr(x - u * bw * .44, y - u * 12, u * bw * .88, u * 22, u * 3); ctx.fill();
-        const s = u * Math.min(5, bw * .32);
-        if (k === "bun") { bun(x, y - u * 1, s, true); bun(x, y + u * 1, s, false); }
-        else if (k === "patty") patty(x, y - u, s);
-        else if (k === "salad") { ctx.fillStyle = "#5bbf4a"; ctx.beginPath(); ctx.arc(x, y - u, s * .9, 0, 6.283); ctx.fill(); ctx.fillStyle = "#8fdc7a"; ctx.beginPath(); ctx.arc(x - s * .3, y - u * 1.6, s * .4, 0, 6.283); ctx.fill(); }
-        else if (k === "cheese") { ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.moveTo(x - s, y + s * .4); ctx.lineTo(x + s, y + s * .4); ctx.lineTo(x + s * .6, y - s * .7); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#e8a92a"; ctx.beginPath(); ctx.arc(x + s * .1, y, s * .18, 0, 6.283); ctx.arc(x + s * .5, y + s * .15, s * .12, 0, 6.283); ctx.fill(); }
-        else if (k === "sauce") { ctx.fillStyle = "#e03131"; rr(x - s * .4, y - s * 1.3, s * .8, s * 1.8, s * .3); ctx.fill(); ctx.fillStyle = "#fff"; rr(x - s * .2, y - s * 1.7, s * .4, s * .5, s * .1); ctx.fill(); }
-        else if (k === "friesbin") friesBox(x, y + u, s * .9);
-        else if (k === "cup") cup(x, y, s * .9, 0);
-        else if (k === "trash") { ctx.fillStyle = "#6b6f80"; rr(x - s * .6, y - s * .8, s * 1.2, s * 1.6, s * .2); ctx.fill(); ctx.fillStyle = "#8a8fa3"; rr(x - s * .8, y - s * 1.05, s * 1.6, s * .35, s * .15); ctx.fill(); }
-        ctx.fillStyle = "#2b2a40"; ctx.font = `600 ${Math.max(8, Math.min(u * 2.6, u * bw * .17))}px Outfit, sans-serif`; ctx.textAlign = "center"; ctx.fillText(label, x, y + u * 8.4, u * bw * .86);
+      vis.forEach(([k], j) => {
+        const x = u * (bw * j + bw / 2), y = u * 133, sp = st.bins[k];
+        if (sp) ctx.drawImage(sp, x - u * bw / 2 + shakeX(k, now), y - u * 13, u * bw, u * 26);
         hits.push({ x: x - u * bw * .46, y: y - u * 13, w: u * bw * .92, h: u * 24, a: { t: k } });
       });
       // Popups
