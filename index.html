@@ -320,7 +320,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       <canvas id="im-cv" width="400" height="540" aria-label="Imbiss-Rush Küche"></canvas>
       <div class="overlay" id="im-ov"></div>
     </div>
-    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Neue Geräte kaufst du im Laden. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren.</p>
+    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Neue Geräte kaufst du im Laden. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren. Hotdog-Grill und Eismaschine tippst du direkt an.</p>
   </div>
 </section>
 
@@ -1815,6 +1815,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       frit: { name: "Fritteuse", desc: "Damit kannst du Pommes verkaufen. Ab Level 2 bestellen Gäste Pommes.", price: 40, machine: true },
       zapf: { name: "Zapfanlage", desc: "Damit kannst du Soda verkaufen. Ab Level 3 bestellen Gäste Getränke.", price: 60, machine: true },
       sauce: { name: "Soßenstation", desc: "Damit kannst du Soße auf Burger machen. Ab Level 4 wollen Gäste Soße.", price: 50, machine: true },
+      kaese: { name: "Käsefach", desc: "Käse auf den Burger. Ab Level 5 wollen Gäste Cheeseburger.", price: 70, machine: true },
+      hotdog: { name: "Hotdog-Grill", desc: "Würstchen im Brötchen. Ab Level 6 bestellen Gäste Hotdogs.", price: 90, machine: true },
+      eis: { name: "Eismaschine", desc: "Eis in der Waffel. Ab Level 8 wollen Gäste Eis.", price: 120, machine: true },
       teller: { name: "Dritter Teller", desc: "Drei Burger gleichzeitig belegen.", price: 70 },
       grill: { name: "Turbogrill", desc: "Pattys sind 35 % schneller fertig.", price: 80 },
       geduld: { name: "Gemütliche Musik", desc: "Gäste warten 25 % länger.", price: 60 },
@@ -1823,7 +1826,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       tip: { name: "Freundliches Lächeln", desc: "50 % mehr Trinkgeld.", price: 100 }
     };
     // Was jedes Level neu bringt
-    const NEEDS = { 2: "frit", 3: "zapf", 4: "sauce" };
+    const NEEDS = { 2: "frit", 3: "zapf", 4: "sauce", 5: "kaese", 6: "hotdog", 8: "eis" };
     const MAXLV = 12;
     const FACES = ["#f2c6a0", "#d9a37a", "#a8714f", "#7a4b33", "#f5d5b8"];
     const SHIRTS = ["#ff4f79", "#2de2c5", "#8f7bff", "#ffd23f", "#5ed36b", "#4fd1ff", "#ff9a3d"];
@@ -1838,8 +1841,10 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     const career = () => mode === "schicht";
     // Geraete im Karrieremodus nur, wenn gekauft; in den anderen Modi ist alles da, Upgrades nicht
     function has(k) { if (career()) return !!ups[k]; return !!(SHOP[k] && SHOP[k].machine); }
-    function canSell(k) { return career() ? has(k) && day >= ({ frit: 2, zapf: 3, sauce: 4 })[k] : level() >= ({ frit: 2, zapf: 3, sauce: 3 })[k]; }
+    function canSell(k) { return career() ? has(k) && day >= ({ frit: 2, zapf: 3, sauce: 4, kaese: 5, hotdog: 6, eis: 8 })[k] : level() >= ({ frit: 2, zapf: 3, sauce: 3, kaese: 4, hotdog: 5, eis: 6 })[k]; }
     let W = 400, H = 540, state = "menu", raf = null, lastT = 0, T0 = 0;
+    let hots = [], ices = [];
+    const hotT = 4.5, hotBurn = 10, iceT = 2.5;
     let coins, dayCoins, hearts, timeLeft, grill, fryer, drinks, plates, active, guests, spawnIn, served, angry, pops, hits, elapsed, wig = null;
 
     function best() { return store.get("imb_best_" + mode, 0); }
@@ -1858,7 +1863,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function resize() {
       const wrap = document.querySelector("#screen-imbiss .game-wrap");
       const w = Math.min(wrap.clientWidth || 400, 480), h = Math.max(420, window.innerHeight - 200);
-      W = Math.floor(Math.min(w, h / 1.36)); H = Math.round(W * 1.36);
+      W = Math.floor(Math.min(w, h / 1.58)); H = Math.round(W * 1.58);
       const dpr = window.devicePixelRatio || 1;
       cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1870,11 +1875,13 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const lv = level(), o = { items: [] };
       const r = Math.random();
       const wantsBurger = lv < 2 || r < .85;
-      const F = canSell("frit"), D = canSell("zapf"), S = canSell("sauce");
-      if (wantsBurger || (!F && !D)) o.items.push({ k: "burger", salad: Math.random() < .5, sauce: S && Math.random() < .5, done: false });
-      if (F && (Math.random() < .55 || !o.items.length)) o.items.push({ k: "fries", done: false });
-      if (D && (Math.random() < .5 || !o.items.length)) o.items.push({ k: "drink", done: false });
-      if (!o.items.length) o.items.push({ k: "burger", salad: Math.random() < .5, sauce: false, done: false });
+      const F = canSell("frit"), D = canSell("zapf"), S = canSell("sauce"), K = canSell("kaese"), HD = canSell("hotdog"), E = canSell("eis");
+      if (HD && Math.random() < .35) { o.items.push({ k: "hotdog", done: false }); }
+      else if (wantsBurger || (!F && !D)) o.items.push({ k: "burger", salad: Math.random() < .5, sauce: S && Math.random() < .5, cheese: K && Math.random() < .5, done: false });
+      if (E && Math.random() < .35) o.items.push({ k: "eis", done: false });
+      if (F && o.items.length < 3 && (Math.random() < .5 || !o.items.length)) o.items.push({ k: "fries", done: false });
+      if (D && o.items.length < 3 && (Math.random() < .45 || !o.items.length)) o.items.push({ k: "drink", done: false });
+      if (!o.items.length) o.items.push({ k: "burger", salad: Math.random() < .5, sauce: false, cheese: false, done: false });
       return o;
     }
     function patience() {
@@ -1886,15 +1893,15 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function spawnGap() { let g = Math.max(3.2, 8 - level() * .55); if (MODES[mode].stress) g *= .7; return g * (.7 + Math.random() * .6); }
     function reset() {
       coins = coins || 0; dayCoins = 0; hearts = MODES[mode].hearts || 0; timeLeft = 90; elapsed = 0;
-      grill = [null, null, null]; fryer = [null, null]; drinks = has("zapf2") ? [null, null] : [null];
-      plates = Array.from({ length: has("teller") ? 3 : 2 }, () => ({ bun: false, patty: false, salad: false, sauce: false }));
+      grill = [null, null, null]; fryer = [null, null]; hots = [null, null]; ices = [null, null]; drinks = has("zapf2") ? [null, null] : [null];
+      plates = Array.from({ length: has("teller") ? 3 : 2 }, () => ({ bun: false, patty: false, salad: false, sauce: false, cheese: false }));
       active = 0; guests = [null, null, null]; spawnIn = 1; served = 0; angry = 0; pops = []; wig = null;
       updateHud();
     }
     const cookT = () => has("grill") ? 3.2 : 5, burnT = 7, fryT = () => has("frit2") ? 2 : 4, fryBurn = 12, pourT = 2;
     function pop(text, x, y, c) { pops.push({ text, x, y, c, t: performance.now() }); }
     function wiggle(id) { wig = { id, t: performance.now() }; }
-    function priceOf(it) { return it.k === "burger" ? 5 + (it.salad ? 1 : 0) + (it.sauce ? 1 : 0) : it.k === "fries" ? 3 : 2; }
+    function priceOf(it) { return it.k === "burger" ? 5 + (it.salad ? 1 : 0) + (it.sauce ? 1 : 0) + (it.cheese ? 2 : 0) : it.k === "fries" ? 3 : it.k === "hotdog" ? 5 : it.k === "eis" ? 4 : 2; }
     function serve(match, x, y) {
       for (let i = 0; i < 3; i++) {
         const g = guests[i]; if (!g || g.leaving) continue;
@@ -1922,7 +1929,18 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (p) { p.bun = true; active = plates.indexOf(p); } else wiggle("bun");
       } else if (a.t === "patty") {
         const i = grill.findIndex(s => !s); if (i >= 0) grill[i] = { t: 0 }; else wiggle("patty");
-      } else if (a.t === "salad" || a.t === "sauce") {
+      } else if (a.t === "hot") {
+        const s = hots[a.i];
+        if (!s) { hots[a.i] = { t: 0 }; return; }
+        if (s.t >= hotT + hotBurn) { hots[a.i] = null; return; }
+        if (s.t < hotT) { wiggle("hot" + a.i); return; }
+        if (serve(it => it.k === "hotdog")) hots[a.i] = null; else wiggle("hot" + a.i);
+      } else if (a.t === "ice") {
+        const s = ices[a.i];
+        if (!s) { ices[a.i] = { t: 0 }; return; }
+        if (s.t < iceT) return;
+        if (serve(it => it.k === "eis")) ices[a.i] = null; else wiggle("ice" + a.i);
+      } else if (a.t === "salad" || a.t === "sauce" || a.t === "cheese") {
         let p = plates[active];
         if (!p.bun || p[a.t]) p = plates.find(q => q.bun && !q[a.t]);
         if (p) { p[a.t] = true; active = plates.indexOf(p); } else wiggle(a.t);
@@ -1931,7 +1949,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       } else if (a.t === "cup") {
         const i = drinks.findIndex(s => !s); if (i >= 0) drinks[i] = { t: 0, c: SHIRTS[Math.random() * SHIRTS.length | 0] }; else wiggle("cup");
       } else if (a.t === "trash") {
-        plates[active] = { bun: false, patty: false, salad: false, sauce: false };
+        plates[active] = { bun: false, patty: false, salad: false, sauce: false, cheese: false };
       } else if (a.t === "grill") {
         const s = grill[a.i]; if (!s) return;
         if (s.t >= cookT() + burnT) { grill[a.i] = null; return; }
@@ -1948,7 +1966,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (serve(it => it.k === "drink")) drinks[a.i] = null; else wiggle("drink" + a.i);
       } else if (a.t === "plate") {
         const p = plates[a.i];
-        if (p.bun && p.patty && serve(it => it.k === "burger" && it.salad === p.salad && it.sauce === p.sauce)) { plates[a.i] = { bun: false, patty: false, salad: false, sauce: false }; active = a.i; }
+        if (p.bun && p.patty && serve(it => it.k === "burger" && it.salad === p.salad && it.sauce === p.sauce && !!it.cheese === p.cheese)) { plates[a.i] = { bun: false, patty: false, salad: false, sauce: false, cheese: false }; active = a.i; }
         else { if (p.bun && p.patty) wiggle("plate" + a.i); active = a.i; }
       }
       void now;
@@ -1964,6 +1982,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       grill.forEach(s => { if (s) s.t += dt; });
       fryer.forEach(s => { if (s) s.t += dt; });
       drinks.forEach(s => { if (s) s.t += dt; });
+      hots.forEach(s => { if (s) s.t += dt; });
+      ices.forEach(s => { if (s) s.t += dt; });
       spawnIn -= dt;
       if (spawnIn <= 0 && (mode !== "schicht" || timeLeft > 8)) {
         const free = [0, 1, 2].filter(i => !guests[i]);
@@ -2001,6 +2021,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       let yy = y;
       bun(x, yy, s, false); yy -= s * .22;
       if (p.patty) { patty(x, yy, s * .95); yy -= s * .26; }
+      if (p.cheese) { ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.moveTo(x - s * .95, yy); ctx.lineTo(x + s * .95, yy); ctx.lineTo(x + s * .7, yy + s * .16); ctx.lineTo(x + s * .45, yy + s * .05); ctx.lineTo(x - s * .2, yy + s * .2); ctx.lineTo(x - s * .5, yy + s * .05); ctx.closePath(); ctx.fill(); yy -= s * .08; }
       if (p.salad) { ctx.fillStyle = "#5bbf4a"; ctx.beginPath(); for (let i = 0; i <= 8; i++) { const xx = x - s * 1.02 + i * s * .255; ctx.lineTo(xx, yy + (i % 2 ? s * .12 : -s * .02)); } ctx.lineTo(x + s, yy - s * .08); ctx.lineTo(x - s, yy - s * .08); ctx.fill(); yy -= s * .1; }
       if (p.sauce) { ctx.fillStyle = "#e03131"; rr(x - s * .9, yy - s * .06, s * 1.8, s * .12, s * .06); ctx.fill(); yy -= s * .08; }
       if (p.patty || p.salad || p.sauce) bun(x, yy, s, true);
@@ -2009,6 +2030,18 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function friesBox(x, y, s) {
       ctx.fillStyle = "#ffd23f"; for (let i = -2; i <= 2; i++) { rr(x + i * s * .2 - s * .07, y - s * 1.05 + Math.abs(i) * s * .1, s * .14, s * .8, s * .05); ctx.fill(); }
       ctx.fillStyle = "#e03131"; ctx.beginPath(); ctx.moveTo(x - s * .6, y - s * .45); ctx.lineTo(x + s * .6, y - s * .45); ctx.lineTo(x + s * .45, y + s * .35); ctx.lineTo(x - s * .45, y + s * .35); ctx.closePath(); ctx.fill();
+    }
+    function hotdog(x, y, s, t) {
+      ctx.fillStyle = "#e8a64a"; rr(x - s, y - s * .25, s * 2, s * .55, s * .27); ctx.fill();
+      let c = "#c0462f";
+      if (t !== undefined) { if (t >= hotT + hotBurn) c = "#2b211d"; else if (t < hotT) c = "#e8918a"; }
+      ctx.fillStyle = c; rr(x - s * 1.1, y - s * .38, s * 2.2, s * .36, s * .18); ctx.fill();
+      if (t === undefined || (t >= hotT && t < hotT + hotBurn)) { ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = s * .09; ctx.beginPath(); for (let i = 0; i <= 8; i++) ctx.lineTo(x - s * .85 + i * s * .21, y - s * .2 + (i % 2 ? -s * .08 : s * .02)); ctx.stroke(); }
+    }
+    function cone(x, y, s, fill) {
+      ctx.fillStyle = "#d9a45b"; ctx.beginPath(); ctx.moveTo(x - s * .45, y - s * .2); ctx.lineTo(x + s * .45, y - s * .2); ctx.lineTo(x, y + s * .9); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.lineWidth = s * .05; ctx.beginPath(); ctx.moveTo(x - s * .25, y - s * .2); ctx.lineTo(x + s * .15, y + s * .5); ctx.moveTo(x + s * .25, y - s * .2); ctx.lineTo(x - s * .15, y + s * .5); ctx.stroke();
+      if (fill > 0) { ctx.fillStyle = "#ff9ec4"; ctx.beginPath(); ctx.arc(x, y - s * .25, s * .48 * Math.min(1, fill), Math.PI, 0); ctx.fill(); if (fill >= 1) { ctx.fillStyle = "#ff6fa5"; ctx.beginPath(); ctx.arc(x - s * .15, y - s * .45, s * .12, 0, 6.283); ctx.fill(); } }
     }
     function cup(x, y, s, fill, c) {
       ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(x - s * .45, y - s * .7); ctx.lineTo(x + s * .45, y - s * .7); ctx.lineTo(x + s * .35, y + s * .45); ctx.lineTo(x - s * .35, y + s * .45); ctx.closePath(); ctx.fill();
@@ -2052,8 +2085,10 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
           g.order.items.forEach((it, j) => {
             const ix = bx + u * 8.5 + j * u * 9, iy = byy + u * 10;
             ctx.globalAlpha = it.done ? .25 : 1;
-            if (it.k === "burger") burger(ix, iy, u * 3.6, { bun: true, patty: true, salad: it.salad, sauce: it.sauce });
+            if (it.k === "burger") burger(ix, iy, u * 3.6, { bun: true, patty: true, salad: it.salad, sauce: it.sauce, cheese: it.cheese });
             else if (it.k === "fries") friesBox(ix, iy + u * 1, u * 4.2);
+            else if (it.k === "hotdog") hotdog(ix, iy + u * .5, u * 3.4);
+            else if (it.k === "eis") cone(ix, iy - u * 1.5, u * 4.2, 1);
             else cup(ix, iy - u * .5, u * 4.6, 1, "#8f5a2a");
             ctx.globalAlpha = 1;
           });
@@ -2087,8 +2122,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         const label = (/[sßxz]$/i.test(pname) ? pname + "’" : pname + "s") + " Imbiss";
         ctx.font = `400 ${u * 4.2}px Bungee, Impact, sans-serif`; ctx.textAlign = "center";
         const tw = Math.min(ctx.measureText(label).width, u * 80);
-        ctx.fillStyle = "#2e2560"; rr(W / 2 - tw / 2 - u * 3, u * 124, tw + u * 6, u * 8, u * 2.5); ctx.fill();
-        ctx.fillStyle = "#ffd23f"; ctx.fillText(label, W / 2, u * 129.5, u * 80);
+        ctx.fillStyle = "#2e2560"; rr(W / 2 - tw / 2 - u * 3, u * 147, tw + u * 6, u * 8, u * 2.5); ctx.fill();
+        ctx.fillStyle = "#ffd23f"; ctx.fillText(label, W / 2, u * 152.5, u * 80);
       }
       function locked(x, y, w, h, name) {
         ctx.save(); ctx.setLineDash([u * 1.5, u * 1.2]); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = u * .6;
@@ -2131,18 +2166,46 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         burger(x, y + u * 1.5, u * 7, p);
         hits.push({ x: x - u * 14, y: y - u * 12, w: u * 28, h: u * 20, a: { t: "plate", i } });
       });
+      // Hotdog-Grill und Eismaschine
+      if (!has("hotdog")) locked(u * 3, u * 97, u * 46, u * 21, "Hotdog-Grill");
+      else {
+        ctx.fillStyle = "#3a3a44"; rr(u * 3, u * 97, u * 46, u * 21, u * 3); ctx.fill();
+        ctx.fillStyle = "#8d8d99"; for (let k = 0; k < 6; k++) { rr(u * 6, u * (100 + k * 2.8), u * 40, u * 1.4, u * .7); ctx.fill(); }
+        hots.forEach((s, i) => {
+          const x = u * (15 + i * 22) + shakeX("hot" + i, now), y = u * 108;
+          hits.push({ x: x - u * 10, y: y - u * 10, w: u * 20, h: u * 20, a: { t: "hot", i } });
+          if (!s) { ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = `600 ${Math.max(9, u * 2.6)}px Outfit,sans-serif`; ctx.textAlign = "center"; ctx.fillText("+ Würstchen", x, y + u); return; }
+          hotdog(x, y, u * 6, s.t);
+          if (s.t < hotT) ring(x, y - u * 6, u * 2, s.t / hotT, "#ffd23f");
+          else if (s.t < hotT + hotBurn) { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x, y - u * 6, u * 2, 0, 6.283); ctx.fill(); }
+        });
+      }
+      if (!has("eis")) locked(u * 52, u * 97, u * 45, u * 21, "Eismaschine");
+      else {
+        ctx.fillStyle = "#ffe0ef"; rr(u * 52, u * 97, u * 45, u * 21, u * 3); ctx.fill();
+        ctx.fillStyle = "#ff9ec4"; rr(u * 54, u * 98.5, u * 41, u * 3, u * 1.5); ctx.fill();
+        ices.forEach((s, i) => {
+          const x = u * (63 + i * 22) + shakeX("ice" + i, now), y = u * 110;
+          hits.push({ x: x - u * 10, y: y - u * 12, w: u * 20, h: u * 21, a: { t: "ice", i } });
+          if (!s) { ctx.fillStyle = "#b0466f"; ctx.font = `600 ${Math.max(9, u * 2.6)}px Outfit,sans-serif`; ctx.textAlign = "center"; ctx.fillText("+ Waffel", x, y); return; }
+          cone(x, y - u * 2, u * 5, s.t / iceT);
+          if (s.t < iceT) { ctx.fillStyle = "#ff9ec4"; ctx.fillRect(x - u * .6, u * 101.5, u * 1.2, y - u * 5 - u * 101.5); }
+          else { ctx.fillStyle = "#2f9e44"; ctx.beginPath(); ctx.arc(x + u * 6, y - u * 7, u * 2, 0, 6.283); ctx.fill(); }
+        });
+      }
       // Zutaten
-      const bins = [["bun", "Brötchen"], ["patty", "Patty"], ["salad", "Salat"], ["sauce", "Soße"], ["friesbin", "Pommes"], ["cup", "Becher"], ["trash", "Müll"]];
-      const vis = bins.filter(b => (b[0] !== "sauce" || has("sauce")) && (b[0] !== "friesbin" || has("frit")) && (b[0] !== "cup" || has("zapf")));
+      const bins = [["bun", "Brötchen"], ["patty", "Patty"], ["salad", "Salat"], ["cheese", "Käse"], ["sauce", "Soße"], ["friesbin", "Pommes"], ["cup", "Becher"], ["trash", "Müll"]];
+      const vis = bins.filter(b => (b[0] !== "sauce" || has("sauce")) && (b[0] !== "cheese" || has("kaese")) && (b[0] !== "friesbin" || has("frit")) && (b[0] !== "cup" || has("zapf")));
       const bw = 100 / vis.length;
       vis.forEach(([k, label], j) => {
-        const x = u * (bw * j + bw / 2) + shakeX(k, now), y = u * 112;
+        const x = u * (bw * j + bw / 2) + shakeX(k, now), y = u * 133;
         ctx.fillStyle = "rgba(0,0,0,.2)"; rr(x - u * bw * .44, y - u * 11, u * bw * .88, u * 22, u * 3); ctx.fill();
         ctx.fillStyle = T.steel; rr(x - u * bw * .44, y - u * 12, u * bw * .88, u * 22, u * 3); ctx.fill();
         const s = u * Math.min(5, bw * .32);
         if (k === "bun") { bun(x, y - u * 1, s, true); bun(x, y + u * 1, s, false); }
         else if (k === "patty") patty(x, y - u, s);
         else if (k === "salad") { ctx.fillStyle = "#5bbf4a"; ctx.beginPath(); ctx.arc(x, y - u, s * .9, 0, 6.283); ctx.fill(); ctx.fillStyle = "#8fdc7a"; ctx.beginPath(); ctx.arc(x - s * .3, y - u * 1.6, s * .4, 0, 6.283); ctx.fill(); }
+        else if (k === "cheese") { ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.moveTo(x - s, y + s * .4); ctx.lineTo(x + s, y + s * .4); ctx.lineTo(x + s * .6, y - s * .7); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#e8a92a"; ctx.beginPath(); ctx.arc(x + s * .1, y, s * .18, 0, 6.283); ctx.arc(x + s * .5, y + s * .15, s * .12, 0, 6.283); ctx.fill(); }
         else if (k === "sauce") { ctx.fillStyle = "#e03131"; rr(x - s * .4, y - s * 1.3, s * .8, s * 1.8, s * .3); ctx.fill(); ctx.fillStyle = "#fff"; rr(x - s * .2, y - s * 1.7, s * .4, s * .5, s * .1); ctx.fill(); }
         else if (k === "friesbin") friesBox(x, y + u, s * .9);
         else if (k === "cup") cup(x, y, s * .9, 0);
@@ -2202,6 +2265,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const keys = Object.keys(SHOP).filter(k => !SHOP[k].needs || ups[SHOP[k].needs]);
       ov.innerHTML = `<div class="panel"><h3>Laden</h3>
         <p style="margin:0">Ersparnisse: <b style="color:var(--sun)">${money} €</b></p>
+        <p style="margin:0;font-size:13px;color:var(--muted)">Das Geld aus der Kasse landet hier, sobald ein Level vorbei ist. Graue Sachen kannst du dir noch nicht leisten.</p>
         ${note ? `<p style="margin:0;color:var(--sun)">${note}</p>` : ""}
         <div style="display:grid;gap:8px;width:100%">${keys.map(k => {
           const it = SHOP[k], own = !!ups[k], can = !own && money >= it.price;
