@@ -95,8 +95,8 @@ h2 { font-family: var(--display); font-size: clamp(26px, 6vw, 38px); margin: 0 0
 .board { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; max-width: 100%; }
 canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-3), 0 20px 50px rgba(0,0,0,.4); max-width: 100%; }
 .overlay {
-  position: absolute; inset: 0; border-radius: 16px; display: grid; place-items: center; text-align: center;
-  background: rgba(21,17,46,.86); backdrop-filter: blur(3px); padding: 18px; overflow-y: auto;
+  position: absolute; inset: 0 0 auto 0; min-height: 100%; border-radius: 16px; display: grid; place-items: center; text-align: center;
+  background: rgba(21,17,46,.86); backdrop-filter: blur(3px); padding: 14px; place-items: center;
 }
 .panel { display: grid; gap: 14px; justify-items: center; width: 100%; max-width: 380px; }
 .panel h3 { font-family: var(--display); font-size: clamp(24px, 7vw, 34px); margin: 0; font-weight: 400; }
@@ -107,6 +107,18 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
 .chip[aria-pressed="true"] { border-color: var(--mint); background: var(--night-3); color: var(--mint); }
 .chip-desc { font-size: 13px; color: var(--muted); margin: -6px 0 0; justify-self: start; text-align: left; min-height: 1.3em; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.panel .btn-big { padding: 14px 34px; font-size: 20px; }
+@media (max-height: 820px), (max-width: 420px) {
+  .panel { gap: 9px; }
+  .panel h3 { font-size: 22px; }
+  .chip { padding: 7px 9px; font-size: 14px; }
+  .chip-desc { font-size: 12px; margin: -4px 0 0; }
+  .panel .btn-big { padding: 11px 28px; font-size: 18px; }
+  .panel .big-score { font-size: 38px; }
+}
+.screen:not([hidden]) { animation: screenIn .28s ease-out; }
+@keyframes screenIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen:not([hidden]) { animation: none; } }
 .controls-hint { color: var(--muted); font-size: 14px; text-align: center; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .logo { animation: none; } .card, .btn-big { transition: none; } }
 
@@ -300,6 +312,14 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     set(k, v) { try { localStorage.setItem("zz_" + k, JSON.stringify(v)); } catch (e) {} }
   };
 
+  // ---------- Hintergrund-Cache ----------
+  function bgCache(w, h, paint) {
+    const dpr = window.devicePixelRatio || 1, c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+    const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); paint(g);
+    return c;
+  }
+
   // ---------- Navigation ----------
   const screens = { start: "screen-start", spiele: "screen-spiele", snake: "screen-snake", block: "screen-block", turm: "screen-turm", stau: "screen-stau", revier: "screen-revier" };
   function show(name) {
@@ -490,7 +510,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function lerpPt(i) {
       const n = snake[i], o = prev && prev[i] ? prev[i] : n;
       if (Math.abs(n.x - o.x) > 1 || Math.abs(n.y - o.y) > 1) return { x: n.x, y: n.y, jump: true };
-      return { x: o.x + (n.x - o.x) * prog, y: o.y + (n.y - o.y) * prog };
+      const k = prog; return { x: o.x + (n.x - o.x) * k, y: o.y + (n.y - o.y) * k };
     }
     function drawSnake(T) {
       const L = snake.length;
@@ -539,16 +559,24 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
     function draw() {
       const T = THEMES[theme];
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { ctx.fillStyle = (x + y) % 2 ? T.b : T.a; ctx.fillRect(x * cell, y * cell, cell, cell); }
-      if (T.stars) { ctx.fillStyle = "#ffffff"; for (const s of stars) { ctx.globalAlpha = .35 + s[2] / 3; ctx.beginPath(); ctx.arc(s[0] * size, s[1] * size, s[2], 0, 6.283); ctx.fill(); } ctx.globalAlpha = 1; }
+      const key = theme + size;
+      if (!draw.bg || draw.key !== key) {
+        draw.key = key;
+        draw.bg = bgCache(size, size, g => {
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { g.fillStyle = (x + y) % 2 ? T.b : T.a; g.fillRect(x * cell, y * cell, cell, cell); }
+          if (T.stars) { g.fillStyle = "#ffffff"; for (const s of stars) { g.globalAlpha = .35 + s[2] / 3; g.beginPath(); g.arc(s[0] * size, s[1] * size, s[2], 0, 6.283); g.fill(); } g.globalAlpha = 1; }
+        });
+        draw.scan = T.scan ? bgCache(size, size, g => { g.fillStyle = "rgba(0,0,0,.22)"; for (let y = 0; y < size; y += 4) g.fillRect(0, y, size, 2); }) : null;
+      }
+      ctx.drawImage(draw.bg, 0, 0, size, size);
       if (!snake) return;
       if (food) {
-        ctx.fillStyle = T.food; ctx.shadowColor = T.food; ctx.shadowBlur = T.scan || T.stars ? 12 : 0;
-        ctx.beginPath(); ctx.arc(food.x * cell + cell / 2, food.y * cell + cell / 2, cell * (.34 + .03 * Math.sin(performance.now() / 180)), 0, 6.283); ctx.fill();
-        ctx.shadowBlur = 0;
+        const fx = food.x * cell + cell / 2, fy = food.y * cell + cell / 2, pr = cell * (.34 + .03 * Math.sin(performance.now() / 180));
+        if (T.scan || T.stars) { ctx.globalAlpha = .25; ctx.fillStyle = T.food; ctx.beginPath(); ctx.arc(fx, fy, pr * 1.8, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
+        ctx.fillStyle = T.food; ctx.beginPath(); ctx.arc(fx, fy, pr, 0, 6.283); ctx.fill();
       }
       drawSnake(T);
-      if (T.scan) { ctx.fillStyle = "rgba(0,0,0,.22)"; for (let y = 0; y < size; y += 4) ctx.fillRect(0, y, size, 2); }
+      if (draw.scan) ctx.drawImage(draw.scan, 0, 0, size, size);
     }
 
     // Eingaben
@@ -610,7 +638,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     let mode = store.get("block_mode", "klassisch"); if (!MODES[mode]) mode = "klassisch";
     let theme = store.get("block_theme", "nacht"); if (!THEMES[theme]) theme = "nacht";
     let grid, tray, score, combo, timeLeft, state = "menu", W = 400, cell = 50, trayH = 160, raf = null, lastT = 0;
-    let drag = null, flashes = [], pops = [];
+    let drag = null, flashes = [], pops = [], placedAt = Array.from({ length: 8 }, () => Array(8).fill(0));
 
     function best() { return store.get("block_best_" + mode, 0); }
     function updateHud() {
@@ -634,7 +662,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const T = THEMES[theme];
       return { cells: SHAPES[Math.random() * SHAPES.length | 0], color: Math.random() * T.blocks.length | 0, used: false };
     }
-    function refill() { tray = [newPiece(), newPiece(), newPiece()]; }
+    function refill() { const t = performance.now(); tray = [newPiece(), newPiece(), newPiece()]; tray.forEach((p, i) => p.born = t + i * 70); }
     function reset() {
       grid = Array.from({ length: N }, () => Array(N).fill(-1));
       if (MODES[mode].stones) {
@@ -653,7 +681,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       return { rows, cols };
     }
     function place(p, gx, gy) {
-      p.cells.forEach(([x, y]) => grid[gy + y][gx + x] = p.color);
+      const tp = performance.now(); p.cells.forEach(([x, y]) => { grid[gy + y][gx + x] = p.color; placedAt[gy + y][gx + x] = tp; });
       p.used = true;
       const { rows, cols } = linesIf(p, gx, gy);
       let gained = p.cells.length;
@@ -705,7 +733,11 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         const hl = lines && (lines.rows.includes(y) || lines.cols.includes(x));
         ctx.fillStyle = T.cell; rr(x * cell + cell * .04, y * cell + cell * .04, cell * .92, cell * .92, cell * .16);
         if (v === -2) block(x * cell, y * cell, cell, T.stone);
-        else if (v >= 0) block(x * cell, y * cell, cell, T.blocks[v % T.blocks.length]);
+        else if (v >= 0) {
+          const a = (now - placedAt[y][x]) / 220;
+          if (a < 1) { const sc = 1 + .18 * Math.sin(a * Math.PI), s2 = cell * sc, o2 = (cell - s2) / 2; block(x * cell + o2, y * cell + o2, s2, T.blocks[v % T.blocks.length]); }
+          else block(x * cell, y * cell, cell, T.blocks[v % T.blocks.length]);
+        }
         if (hl) { ctx.fillStyle = "rgba(255,255,255,.28)"; rr(x * cell + cell * .04, y * cell + cell * .04, cell * .92, cell * .92, cell * .16); }
       }
       if (ghost) drag.p.cells.forEach(([x, y]) => block((ghost.x + x) * cell, (ghost.y + y) * cell, cell, T.blocks[drag.p.color % T.blocks.length], .45));
@@ -718,14 +750,18 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       // Ablage
       tray.forEach((p, i) => {
         if (p.used || (drag && drag.i === i)) return;
-        const sl = slot(i), s = trayScale(p), ps = pieceSize(p);
-        const ox = sl.x + (sl.w - ps.w * s) / 2, oy = sl.y + (sl.h - ps.h * s) / 2;
+        const sl = slot(i), ps = pieceSize(p);
+        const bk = p.born ? Math.min(1, Math.max(0, (now - p.born) / 280)) : 1, ease = 1 - Math.pow(1 - bk, 3);
+        const s = trayScale(p) * (.4 + .6 * ease);
+        const ox = sl.x + (sl.w - ps.w * s) / 2, oy = sl.y + (sl.h - ps.h * s) / 2 + (1 - ease) * trayH * .4;
         const ok = state !== "play" || anyFit(p);
         p.cells.forEach(([x, y]) => block(ox + x * s, oy + y * s, s, T.blocks[p.color % T.blocks.length], ok ? 1 : .3));
       });
       // gezogene Form
       if (drag) {
-        drag.p.cells.forEach(([x, y]) => block(drag.px + x * cell, drag.py + y * cell, cell, T.blocks[drag.p.color % T.blocks.length], .95));
+        if (drag.sx === undefined) { drag.sx = drag.px; drag.sy = drag.py; }
+        drag.sx += (drag.px - drag.sx) * .45; drag.sy += (drag.py - drag.sy) * .45;
+        drag.p.cells.forEach(([x, y]) => block(drag.sx + x * cell, drag.sy + y * cell, cell, T.blocks[drag.p.color % T.blocks.length], .95));
       }
       // Punkte-Popups
       pops = pops.filter(p => now - p.t < 1100);
@@ -957,7 +993,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         } else if (t === 2) {
           ball.y = r.y - u.br; burst(THEMES[theme].danger, 14); return over(false);
         } else {
-          ball.y = r.y - u.br; ball.vy = -Math.sqrt(2 * u.g * u.S * .55); combo = 0;
+          ball.y = r.y - u.br; ball.vy = -Math.sqrt(2 * u.g * u.S * .55); combo = 0; ball.hit = performance.now();
           burst(THEMES[theme].ball, 5);
           if (r.goal) return over(true);
         }
@@ -1024,8 +1060,15 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       ctx.fillStyle = "rgba(0,0,0,.18)";
       const nr = rings[nextIdx];
       if (nr) { const sy = nr.y - camY + rm * u.k; ctx.beginPath(); ctx.ellipse(W / 2, sy, u.br, u.br * .35, 0, 0, TAU); ctx.fill(); }
-      const squash = ball.vy < 0 && ball.vy < -W ? 1 : 1;
-      ctx.fillStyle = T.ball; ctx.beginPath(); ctx.arc(W / 2, by - u.br, u.br * squash, 0, TAU); ctx.fill();
+      ball.tr = ball.tr || [];
+      ball.tr.push(by); if (ball.tr.length > 6) ball.tr.shift();
+      if (ball.vy > W * .9) ball.tr.forEach((ty, i) => { ctx.globalAlpha = .07 * (i + 1); ctx.fillStyle = T.ball; ctx.beginPath(); ctx.arc(W / 2, ty - u.br, u.br * (.6 + i * .06), 0, TAU); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      let sqx = 1, sqy = 1;
+      const hk = ball.hit ? (now - ball.hit) / 160 : 1;
+      if (hk < 1) { const a = Math.sin(hk * Math.PI) * .28; sqx = 1 + a; sqy = 1 - a; }
+      else if (Math.abs(ball.vy) > W * .8) { sqx = .9; sqy = 1.12; }
+      ctx.fillStyle = T.ball; ctx.beginPath(); ctx.ellipse(W / 2, by - u.br * sqy, u.br * sqx, u.br * sqy, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(W / 2 - u.br * .35, by - u.br * 1.35, u.br * .3, 0, TAU); ctx.fill();
       if (combo >= 3) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.globalAlpha = .5 + .5 * Math.sin(now / 60); ctx.beginPath(); ctx.arc(W / 2, by - u.br, u.br * 1.5, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
       parts.forEach(p => { ctx.globalAlpha = 1 - p.t / .9; ctx.fillStyle = p.c; ctx.fillRect(p.x - 3, p.y - camY + rm * u.k - 3, 6, 6); });
@@ -1042,8 +1085,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       }
     }
     function loop(t) {
-      const dt = Math.min(.033, (t - lastT) / 1000); lastT = t;
-      if (state === "play") update(dt);
+      const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
+      if (state === "play") { const n = Math.ceil(dt / .008); for (let i = 0; i < n && state === "play"; i++) update(dt / n); }
       else parts.forEach(p => { p.t += dt; });
       draw();
       raf = requestAnimationFrame(loop);
@@ -1211,7 +1254,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
           // nicht gleich am Rand rausschauen lassen, wenn es zu leicht wird
           cs.forEach(([x, y]) => occ[y][x] = true);
           c.color = len === 3 ? T.bus : T.cars[Math.random() * T.cars.length | 0];
-          c.off = 0; c.anim = null; c.gone = false; c.sh = 0;
+          c.off = 0; c.anim = null; c.gone = false; c.sh = 0; c.born = performance.now() + placed.length * 45;
           placed.push(c);
         }
         const blocked = placed.filter(c => pathOf(c).some(([x, y]) => placed.some(o => o !== c && cellsOf(o).some(([a, b]) => a === x && b === y)))).length;
@@ -1243,7 +1286,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (!c.anim) return;
         const t = (now - c.anim.t0) / 1000;
         if (c.anim.type === "out") {
-          c.off = 2 * t + 18 * t * t;
+          c.off = 1.5 * t + 22 * t * t;
           if (c.off > G + 4) { c.gone = true; c.anim = null; }
         } else {
           const dur = .12 + c.anim.dist * .06, k = t / dur;
@@ -1279,6 +1322,12 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     // Zeichnen
     function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
     function drawCar(c, now) {
+      const bk = c.born ? Math.min(1, Math.max(0, (now - c.born) / 260)) : 1;
+      if (bk <= 0) return;
+      if (bk < 1) { ctx.save(); ctx.globalAlpha = bk; const cs0 = cellsOf(c); let mx = 0, my = 0; cs0.forEach(([x, y]) => { mx += x; my += y; }); mx = cell * .5 + (mx / cs0.length + .5) * cell; my = cell * .5 + (my / cs0.length + .5) * cell; const sc = .6 + .4 * (1 - Math.pow(1 - bk, 3)); ctx.translate(mx, my); ctx.scale(sc, sc); ctx.translate(-mx, -my); drawCarBody(c, now); ctx.restore(); return; }
+      drawCarBody(c, now);
+    }
+    function drawCarBody(c, now) {
       const cs = cellsOf(c), T = THEMES[theme], o = cell * .5;
       let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
       cs.forEach(([x, y]) => { minx = Math.min(minx, x); miny = Math.min(miny, y); maxx = Math.max(maxx, x); maxy = Math.max(maxy, y); });
@@ -1424,7 +1473,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     let W = 400, cell = 10, own, trail, players, state = "menu", raf = null, lastT = 0, acc = 0, prog = 1, timeLeft = 0, queue = [], fx = [];
 
     function best() { return store.get("rev_best_" + mode, 0); }
-    function pct(id) { let n = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (own[y][x] === id) n++; return n / (N * N) * 100; }
+    let counts = [], capFx = null;
+    function recount() { counts = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = own[y][x]; if (o >= 0) counts[o] = (counts[o] || 0) + 1; } }
+    function pct(id) { return (counts[id] || 0) / (N * N) * 100; }
     function updateHud() {
       const p = own ? pct(0) : 0;
       el("rk-pct").textContent = p.toFixed(1).replace(".", ",") + " %";
@@ -1434,8 +1485,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     }
     function resize() {
       const wrap = document.querySelector("#screen-revier .game-wrap");
-      const w = Math.min(wrap.clientWidth || 400, 560), h = Math.max(300, window.innerHeight - 230);
-      W = Math.floor(Math.min(w, h) / N) * N; cell = W / N;
+      const w = Math.min(wrap.clientWidth || 400, 560), h = Math.max(320, window.innerHeight - 200);
+      W = Math.floor(Math.min(w, h)); cell = W / N;
       const dpr = window.devicePixelRatio || 1;
       cv.style.width = W + "px"; cv.style.height = W + "px"; cv.width = W * dpr; cv.height = W * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1464,7 +1515,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       players.push(me); spawn(me, { x: N / 2 | 0, y: N / 2 | 0 }); me.dir = [1, 0];
       for (let i = 1; i <= MODES[mode].bots; i++) { const b = { id: i, color: COLORS[i], name: NAMES[i], bot: true }; players.push(b); spawn(b); }
       queue = []; acc = 0; prog = 1; fx = []; timeLeft = MODES[mode].time || 0;
-      updateHud();
+      recount(); updateHud();
     }
     function kill(p) {
       p.alive = false;
@@ -1474,6 +1525,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       if (p.bot) {
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (own[y][x] === p.id) own[y][x] = -1;
         p.respawn = performance.now() + 2500;
+        recount();
       }
     }
     function capture(p) {
@@ -1487,11 +1539,14 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (x < 0 || y < 0 || x >= N || y >= N || seen[y][x] || own[y][x] === p.id) continue;
         seen[y][x] = 1; st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
       }
+      const fresh = [];
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!seen[y][x] && own[y][x] !== p.id) {
-        own[y][x] = p.id;
+        own[y][x] = p.id; fresh.push([x, y]);
         const t = trail[y][x];
         if (t !== -1 && t !== p.id) { const o = players[t]; if (o && o.alive) kill(o); }
       }
+      if (p.id === 0 && fresh.length) capFx = { cells: fresh, t: performance.now() };
+      recount();
       // eingeschlossene Gegner verlieren
       players.forEach(o => { if (o !== p && o.alive && own[o.y][o.x] === p.id && o.cells.length === 0 && pct(o.id) === 0) kill(o); });
     }
@@ -1545,7 +1600,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         const a = moves[i], b = moves[j];
         if (a.alive && b.alive && a.x === b.x && a.y === b.y) { if (a.cells.length) kill(a); if (b.cells.length) kill(b); }
       }
-      updateHud();
+      recount(); updateHud();
       if (!me.alive) return over(false);
       const M = MODES[mode];
       if (M.goal && pct(0) >= M.goal) return over(true);
@@ -1566,12 +1621,26 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     function draw() {
       if (!own) return;
       const T = THEMES[theme], now = performance.now();
-      ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, W);
-      ctx.fillStyle = T.grid;
-      for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) ctx.fillRect(x * cell, y * cell, cell, cell);
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        const o = own[y][x];
-        if (o >= 0) { ctx.fillStyle = players[o].color; ctx.fillRect(x * cell, y * cell, cell + .5, cell + .5); }
+      if (!draw.bg || draw.key !== theme + W) {
+        draw.key = theme + W;
+        draw.bg = bgCache(W, W, g => { g.fillStyle = T.bg; g.fillRect(0, 0, W, W); g.fillStyle = T.grid; for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) g.fillRect(x * cell, y * cell, cell, cell); });
+      }
+      ctx.drawImage(draw.bg, 0, 0, W, W);
+      for (let y = 0; y < N; y++) {
+        let x = 0;
+        while (x < N) {
+          const o = own[y][x];
+          if (o < 0) { x++; continue; }
+          let e = x + 1; while (e < N && own[y][e] === o) e++;
+          ctx.fillStyle = players[o].color; ctx.fillRect(x * cell, y * cell, (e - x) * cell + .5, cell + .5);
+          x = e;
+        }
+      }
+      // frisch eroberte Flaeche blitzt kurz auf
+      if (capFx && now - capFx.t < 450) {
+        ctx.globalAlpha = .45 * (1 - (now - capFx.t) / 450); ctx.fillStyle = "#ffffff";
+        capFx.cells.forEach(([x, y]) => ctx.fillRect(x * cell, y * cell, cell, cell));
+        ctx.globalAlpha = 1;
       }
       // Kanten der Gebiete etwas dunkler fuer Tiefe
       ctx.fillStyle = "rgba(0,0,0,.18)";
@@ -1584,10 +1653,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (!p.alive) return;
         const ix = p.px + (p.x - p.px) * prog, iy = p.py + (p.y - p.py) * prog;
         const cx = ix * cell + cell / 2, cy = iy * cell + cell / 2, r = cell * .85;
-        if (T.glow) { ctx.shadowColor = p.color; ctx.shadowBlur = 12; }
+        if (T.glow) { ctx.globalAlpha = .3; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(cx, cy, r * 1.9, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
         ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - r + 1.5, cy - r + 3, r * 2, r * 2, r * .5) : ctx.rect(cx - r, cy - r, r * 2, r * 2); ctx.fill();
         ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * .5) : ctx.rect(cx - r, cy - r, r * 2, r * 2); ctx.fill();
-        ctx.shadowBlur = 0;
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
         // Augen
         [-1, 1].forEach(s => {
