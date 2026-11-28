@@ -10,6 +10,9 @@ Eine kleine Minispiele-Seite für Freunde, spielbar am Handy und am PC:
 - **Parkchaos**: Autos und Busse vom Parkplatz fahren
 - **Revierkampf**: Gebiet einkreisen und gegen Computergegner erobern
 - **Imbiss-Rush**: Burger braten, Pommes frittieren und Gäste bedienen
+- **Monster-Fütterung**: Jedem Monster sein Lieblingsfutter geben, sonst gibt's Bauchweh
+- **Sprungkönig**: Mit dem kleinen König von Brett zu Brett immer höher hüpfen
+- **Farbmischer**: Zielfarben aus Rot, Gelb und Blau nachmischen, wie im Malkasten
 
 Jedes Spiel hat eigene Modi und Hintergründe. Rekorde werden im Browser auf dem eigenen Gerät gespeichert.
 
