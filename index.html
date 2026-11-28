@@ -386,7 +386,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       <canvas id="im-cv" width="400" height="540" aria-label="Imbiss-Rush Küche"></canvas>
       <div class="overlay" id="im-ov"></div>
     </div>
-    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Neue Geräte kaufst du im Laden. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren. Hotdog-Grill und Eismaschine tippst du direkt an.</p>
+    <p class="controls-hint">Tipp Brötchen an, dann ein fertiges Patty vom Grill, dann Salat oder Soße. Neue Geräte kaufst du im Laden. Tipp den fertigen Burger, Pommes oder ein Getränk an, um es zu servieren. Es geht an den ungeduldigsten Gast, außer du tippst vorher einen Gast an. Hotdog-Grill und Eismaschine tippst du direkt an.</p>
   </div>
 </section>
 
@@ -1942,7 +1942,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     let W = 400, H = 540, state = "menu", raf = null, lastT = 0, T0 = 0;
     let hots = [], ices = [];
     const hotT = 4.5, hotBurn = 10, iceT = 2.5;
-    let coins, dayCoins, hearts, timeLeft, grill, fryer, drinks, plates, active, guests, spawnIn, served, angry, pops, hits, elapsed, wig = null;
+    let coins, dayCoins, hearts, timeLeft, grill, fryer, drinks, plates, active, guests, spawnIn, served, angry, pops, hits, elapsed, wig = null, pick = -1;
 
     function best() { return store.get("imb_best_" + mode, 0); }
     function goal() { return 35 + day * 15; }
@@ -1992,23 +1992,26 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       coins = coins || 0; dayCoins = 0; hearts = MODES[mode].hearts || 0; timeLeft = 90; elapsed = 0;
       grill = [null, null, null]; fryer = [null, null]; hots = [null, null]; ices = [null, null]; drinks = has("zapf2") ? [null, null] : [null];
       plates = Array.from({ length: has("teller") ? 3 : 2 }, () => ({ bun: false, patty: false, salad: false, sauce: false, cheese: false }));
-      active = 0; guests = [null, null, null]; spawnIn = 1; served = 0; angry = 0; pops = []; wig = null;
+      active = 0; guests = [null, null, null]; spawnIn = 1; served = 0; angry = 0; pops = []; wig = null; pick = -1;
       updateHud();
     }
     const cookT = () => has("grill") ? 3.2 : 5, burnT = 7, fryT = () => has("frit2") ? 2 : 4, fryBurn = 12, pourT = 2;
     function pop(text, x, y, c) { pops.push({ text, x, y, c, t: performance.now() }); }
     function wiggle(id) { wig = { id, t: performance.now() }; }
     function priceOf(it) { return it.k === "burger" ? 5 + (it.salad ? 1 : 0) + (it.sauce ? 1 : 0) + (it.cheese ? 2 : 0) : it.k === "fries" ? 3 : it.k === "hotdog" ? 5 : it.k === "eis" ? 4 : 2; }
+    // Wer bekommt das Essen? Zuerst der angetippte Gast, sonst der ungeduldigste.
     function serve(match, x, y) {
-      for (let i = 0; i < 3; i++) {
-        const g = guests[i]; if (!g || g.leaving) continue;
+      const order = [0, 1, 2].filter(i => guests[i] && !guests[i].leaving)
+        .sort((a, b) => (b === pick) - (a === pick) || guests[a].p / guests[a].max - guests[b].p / guests[b].max);
+      for (const i of order) {
+        const g = guests[i];
         const it = g.order.items.find(it => !it.done && match(it));
         if (it) {
           it.done = true; g.pay += priceOf(it);
           if (g.order.items.every(z => z.done)) {
             const tip = Math.ceil((g.p / g.max) * 3 * (has("tip") ? 1.5 : 1));
             const sum = g.pay + tip;
-            coins += sum; dayCoins += sum; served++; g.leaving = performance.now(); g.happy = true;
+            coins += sum; dayCoins += sum; served++; g.leaving = performance.now(); g.happy = true; if (pick === i) pick = -1;
             pop("+" + sum + " €", slotX(i), H * .12, "#2f9e44");
           } else pop("✓", slotX(i), H * .14, "#2f9e44");
           updateHud();
@@ -2021,6 +2024,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     // Eingabe
     function act(a) {
       const now = performance.now();
+      if (a.t === "guest") { pick = pick === a.i ? -1 : a.i; return; }
       if (a.t === "bun") {
         let p = plates[active]; if (p.bun) p = plates.find(q => !q.bun);
         if (p) { p.bun = true; active = plates.indexOf(p); } else wiggle("bun");
@@ -2093,7 +2097,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       const now = performance.now();
       guests.forEach((g, i) => {
         if (!g) return;
-        if (g.leaving) { if (now - g.leaving > 500) guests[i] = null; return; }
+        if (g.leaving) { if (pick === i) pick = -1; if (now - g.leaving > 500) guests[i] = null; return; }
         g.p -= dt;
         if (g.p <= 0) {
           g.leaving = now; g.happy = false; angry++;
@@ -2249,6 +2253,16 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
         if (mood > .5) ctx.arc(x, by - u * 2.2, u * 2.4, .2 * Math.PI, .8 * Math.PI); else if (mood > .25) { ctx.moveTo(x - u * 2, by - u * 1); ctx.lineTo(x + u * 2, by - u * 1); } else ctx.arc(x, by + u * .3, u * 2.4, 1.2 * Math.PI, 1.8 * Math.PI);
         ctx.stroke();
         if (!g.leaving) {
+          hits.push({ x: x - u * 15, y: 0, w: u * 30, h: u * 40, a: { t: "guest", i } });
+          if (pick === i) {
+            // Markierung: leuchtender Ring und huepfender Pfeil
+            const pulse = .5 + .5 * Math.sin(now / 200);
+            ctx.fillStyle = `rgba(255,210,63,${.18 + .12 * pulse})`; rr(x - u * 15, u * 5, u * 30, u * 34, u * 4); ctx.fill();
+            ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = u * 1.4; rr(x - u * 15, u * 5, u * 30, u * 34, u * 4); ctx.stroke();
+            const ay = u * .6 + pulse * u * 1.2;
+            ctx.fillStyle = "#ffd23f"; ctx.strokeStyle = "#15112e"; ctx.lineWidth = u * .6;
+            ctx.beginPath(); ctx.moveTo(x - u * 4, ay); ctx.lineTo(x + u * 4, ay); ctx.lineTo(x, ay + u * 4.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
           if (mood < .25) { ctx.fillStyle = "rgba(224,49,49,.25)"; ctx.beginPath(); ctx.arc(x, by - u * 4, u * 7, 0, 6.283); ctx.fill(); }
           // Sprechblase
           const n = g.order.items.length, bw = u * (8 + n * 9), bx = x - bw / 2, byy = u * 7;
