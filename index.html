@@ -84,7 +84,7 @@ h2 { font-family: var(--display); font-size: clamp(26px, 6vw, 38px); margin: 0 0
 .card .art svg { width: 70px; height: 70px; }
 .card h3 { margin: 4px 0 0; font-family: var(--display); font-size: 20px; font-weight: 400; }
 .card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.35; }
-.badge { position: absolute; top: 12px; right: 12px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: var(--night); color: var(--sun); border-radius: 999px; padding: 4px 10px; }
+.badge { position: absolute; z-index: 2; top: 12px; right: 12px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: var(--night); color: var(--sun); border-radius: 999px; padding: 4px 10px; }
 .badge.play { color: var(--mint); }
 
 /* ---------- Snake ---------- */
@@ -214,6 +214,51 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
 @media (prefers-reduced-motion: reduce) {
   .logo.intro, .logo .lb, .logo .lhead, .logo .lapple, .intro-title i, .intro-fade, .intro-pop { animation: none; }
 }
+/* ---------- Farbmischer ---------- */
+.fm-board { width: min(440px, 100%); }
+.fm-stage {
+  display: grid; gap: 12px; align-content: start; min-height: 470px; padding: 18px 14px;
+  border-radius: 16px; box-shadow: 0 0 0 3px var(--night-3), 0 20px 50px rgba(0,0,0,.4);
+  background: radial-gradient(120% 60% at 50% 0%, #3a2f78, var(--night-2) 70%);
+}
+.fm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.fm-pair figure { margin: 0; display: grid; gap: 8px; justify-items: center; text-align: center; }
+.fm-pair figcaption { font-weight: 800; font-size: 15px; line-height: 1.15; }
+.fm-pair figcaption small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.fm-blob {
+  width: 100%; max-width: 150px; aspect-ratio: 1; border: 4px solid #15112e;
+  border-radius: 48% 52% 45% 55% / 55% 45% 55% 45%;
+  box-shadow: inset -10px -14px 0 rgba(0,0,0,.16), inset 8px 8px 0 rgba(255,255,255,.2), 0 8px 0 rgba(0,0,0,.28);
+  transition: background-color .35s; animation: blobby 7s ease-in-out infinite;
+}
+#fm-mix { animation-delay: -3s; }
+.fm-blob.empty { background: repeating-linear-gradient(45deg, var(--night-3) 0 10px, #26205a 10px 20px); }
+@keyframes blobby { 25% { border-radius: 55% 45% 52% 48% / 45% 55% 45% 55%; } 50% { border-radius: 45% 55% 48% 52% / 52% 48% 55% 45%; } 75% { border-radius: 52% 48% 55% 45% / 48% 52% 45% 55%; } }
+.fm-dots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 28px; align-items: center; }
+.fm-count { display: inline-flex; align-items: center; gap: 6px; background: var(--night-3); border-radius: 999px; padding: 4px 10px 4px 6px; font-size: 13px; font-weight: 600; animation: popIn .3s cubic-bezier(.3,1.7,.5,1); }
+.fm-count::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--tc); border: 2px solid #15112e; }
+.fm-hint { color: var(--muted); font-size: 13px; }
+.fm-result { text-align: center; min-height: 3.9em; font-weight: 600; line-height: 1.35; }
+.fm-result b { font-family: var(--display); font-weight: 400; font-size: 22px; }
+.fm-result.show { animation: popIn .4s cubic-bezier(.3,1.7,.5,1); }
+.fm-result.good b { color: var(--mint); } .fm-result.ok b { color: var(--sun); } .fm-result.bad b { color: var(--coral); }
+.fm-result small { color: var(--muted); }
+.fm-stars { color: var(--sun); letter-spacing: .08em; }
+.fm-tubes { display: flex; gap: 8px; justify-content: center; }
+.fm-tube { flex: 1; max-width: 74px; background: none; border: 0; padding: 0; display: grid; justify-items: center; gap: 3px; }
+.fm-cap { width: 42%; height: 12px; background: #a99fd6; border: 3px solid #15112e; border-bottom: 0; border-radius: 5px 5px 0 0; }
+.fm-body { width: 72%; height: 62px; border: 3px solid #15112e; border-radius: 8px 8px 20px 20px; box-shadow: 0 5px 0 rgba(0,0,0,.3);
+  background: linear-gradient(90deg, rgba(255,255,255,.4), transparent 38%), var(--tc); transition: transform .12s; transform-origin: bottom; }
+.fm-tube:hover:not(:disabled) .fm-body { transform: translateY(-3px) rotate(-3deg); }
+.fm-tube:active:not(:disabled) .fm-body { transform: scale(1.08, .82); }
+.fm-tube small { font-weight: 600; font-size: 13px; color: var(--muted); }
+.fm-tube:disabled, .fm-actions button:disabled { opacity: .4; cursor: default; }
+.fm-actions { display: flex; gap: 10px; justify-content: center; align-items: center; }
+#fm-done { min-width: 150px; white-space: nowrap; }
+.fm-actions .btn-big { padding: 14px 30px; font-size: 19px; }
+.fm-drop { position: fixed; z-index: 60; width: 16px; height: 16px; pointer-events: none; border: 2px solid #15112e; border-radius: 50% 50% 50% 0; rotate: -45deg; }
+@media (max-height: 700px) { .fm-blob { max-width: 118px; } .fm-body { height: 50px; } .fm-stage { min-height: 420px; gap: 9px; } }
+@media (prefers-reduced-motion: reduce) { .fm-blob, .fm-count, .fm-result.show { animation: none; } }
 </style>
 </head>
 <body>
@@ -266,7 +311,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     <button class="mini-brand" data-go="start" aria-label="Zum Startbildschirm"><svg viewBox="0 0 120 120"><use href="#logo"/></svg>ZOCK<span>ZONE</span></button>
   </div>
   <h2>Worauf hast du Lust?</h2>
-  <p class="sub">Wähl ein Spiel. Acht Stück, alle am Handy und am PC spielbar.</p>
+  <p class="sub">Wähl ein Spiel. Neun Stück, alle am Handy und am PC spielbar.</p>
   <div class="grid" id="game-grid"></div>
 </section>
 
@@ -430,6 +475,35 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
   </div>
 </section>
 
+<!-- FARBMISCHER -->
+<section id="screen-farb" class="screen" hidden aria-label="Farbmischer">
+  <div class="topbar">
+    <button class="btn-ghost" data-go="spiele">← Alle Spiele</button>
+    <button class="btn-ghost" id="fm-pause">Pause</button>
+  </div>
+  <div class="game-wrap">
+    <div class="hud" id="fm-hud" style="max-width:440px">
+      <div class="stat"><small>Punkte</small><span id="fm-score">0</span></div>
+      <div class="stat" style="text-align:center"><small id="fm-mid-label">Farbe</small><span id="fm-mid">1 / 8</span></div>
+      <div class="stat" style="text-align:right"><small>Rekord</small><span id="fm-best">0</span></div>
+    </div>
+    <div class="board fm-board" id="fm-board">
+      <div class="fm-stage">
+        <div class="fm-pair">
+          <figure><div class="fm-blob" id="fm-target"></div><figcaption><small>Ziel</small><span id="fm-tname">Farbe</span></figcaption></figure>
+          <figure><div class="fm-blob empty" id="fm-mix"></div><figcaption><small>Dein Mix</small><span>Malkasten</span></figcaption></figure>
+        </div>
+        <div class="fm-dots" id="fm-dots"></div>
+        <div class="fm-result" id="fm-result" aria-live="polite">&nbsp;</div>
+        <div class="fm-tubes" id="fm-tubes"></div>
+        <div class="fm-actions"><button class="btn-ghost" id="fm-clear">Ausleeren</button><button class="btn-big" id="fm-done">Fertig!</button></div>
+      </div>
+      <div class="overlay" id="fm-ov"></div>
+    </div>
+    <p class="controls-hint">Tipp auf eine Tube für einen Tropfen. Das Verhältnis zählt: 2 Rot und 1 Gelb ist etwas anderes als 1 Rot und 1 Gelb. PC: Tasten 1 bis 5, Enter für Fertig, Rücktaste zum Ausleeren.</p>
+  </div>
+</section>
+
 <script>
 (function () {
   "use strict";
@@ -451,11 +525,11 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
   }
 
   // ---------- Navigation ----------
-  const screens = { start: "screen-start", spiele: "screen-spiele", snake: "screen-snake", block: "screen-block", turm: "screen-turm", stau: "screen-stau", revier: "screen-revier", imbiss: "screen-imbiss", monster: "screen-monster", sprung: "screen-sprung" };
+  const screens = { start: "screen-start", spiele: "screen-spiele", snake: "screen-snake", block: "screen-block", turm: "screen-turm", stau: "screen-stau", revier: "screen-revier", imbiss: "screen-imbiss", monster: "screen-monster", sprung: "screen-sprung", farb: "screen-farb" };
   function show(name) {
     if (!screens[name]) name = "start";
     for (const k in screens) document.getElementById(screens[k]).hidden = (k !== name);
-    const mods = { snake: Snake, block: Block, turm: Turm, stau: Park, revier: Revier, imbiss: Imbiss, monster: Monster, sprung: Sprung };
+    const mods = { snake: Snake, block: Block, turm: Turm, stau: Park, revier: Revier, imbiss: Imbiss, monster: Monster, sprung: Sprung, farb: Farb };
     for (const k in mods) if (k !== name) mods[k].leave();
     if (mods[name]) mods[name].enter();
     window.scrollTo(0, 0);
@@ -482,7 +556,9 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     { id: "monster", name: "Monster-Fütterung", desc: "Gib jedem Monster sein Lieblingsfutter. Falsches Futter gibt Bauchweh!", color: "#4fd1ff", ready: true,
       art: '<path d="M14 62 V38 A21 21 0 0 1 56 38 V62 Z" fill="#15112e"/><path d="M20 22 L16 10 L28 18 Z M50 22 L54 10 L42 18 Z" fill="#15112e"/><circle cx="35" cy="34" r="8" fill="#fff"/><circle cx="37" cy="35" r="4" fill="#15112e"/><ellipse cx="35" cy="50" rx="10" ry="5" fill="#4fd1ff"/><circle cx="58" cy="10" r="5" fill="#ff4f79"/>' },
     { id: "sprung", name: "Sprungkönig", desc: "Hüpf mit dem kleinen König von Brett zu Brett immer höher hinaus.", color: "#ff7ab8", ready: true,
-      art: '<rect x="6" y="56" width="24" height="6" rx="3" fill="#15112e"/><rect x="40" y="38" width="24" height="6" rx="3" fill="#15112e" opacity=".6"/><rect x="14" y="20" width="22" height="6" rx="3" fill="#15112e" opacity=".35"/><circle cx="24" cy="44" r="8" fill="#15112e"/><path d="M17 36 L16 28 L20 32 L24 26 L28 32 L32 28 L31 36 Z" fill="#ffd23f"/>' }
+      art: '<rect x="6" y="56" width="24" height="6" rx="3" fill="#15112e"/><rect x="40" y="38" width="24" height="6" rx="3" fill="#15112e" opacity=".6"/><rect x="14" y="20" width="22" height="6" rx="3" fill="#15112e" opacity=".35"/><circle cx="24" cy="44" r="8" fill="#15112e"/><path d="M17 36 L16 28 L20 32 L24 26 L28 32 L32 28 L31 36 Z" fill="#ffd23f"/>' },
+    { id: "farb", name: "Farbmischer", desc: "Misch die Zielfarbe aus Rot, Gelb und Blau nach. Wie genau schaffst du es?", color: "#b49bff", ready: true,
+      art: '<path d="M12 40 C12 22 30 10 44 14 C58 18 62 34 54 44 C48 52 40 44 34 50 C28 56 30 62 22 60 C14 58 12 50 12 40 Z" fill="#15112e"/><circle cx="26" cy="30" r="5" fill="#e8243c"/><circle cx="40" cy="24" r="5" fill="#ffd21f"/><circle cx="48" cy="36" r="5" fill="#2a62c9"/>' }
   ];
   const grid = document.getElementById("game-grid");
   grid.innerHTML = games.map((g, i) => `
@@ -3367,6 +3443,252 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     };
   })();
   window.__spr = Sprung;
+
+  // ---------- Farbmischer ----------
+  // Eine Zielfarbe wird gezeigt. Man mischt sie aus Farbtropfen nach.
+  // Gemischt wird wie mit echtem Malkasten (Rot, Gelb, Blau), nicht wie am Bildschirm.
+  const Farb = (function () {
+    const MODES = {
+      klassisch: { name: "Klassisch", desc: "8 Farben aus Rot, Gelb und Blau. Je genauer und schneller, desto mehr Punkte.", rounds: 8 },
+      zeit: { name: "Zeitrennen", desc: "60 Sekunden. Misch so viele Farben wie möglich. Ab 90 % gibt es 3 Sekunden dazu.", time: 60 },
+      profi: { name: "Profi", desc: "8 Farben, jetzt auch mit Weiß und Schwarz. Für echte Farbmeister.", rounds: 8, pro: true }
+    };
+    const TUBES = [
+      { k: "r", name: "Rot", col: "#e8243c" }, { k: "y", name: "Gelb", col: "#ffd21f" }, { k: "b", name: "Blau", col: "#2a62c9" },
+      { k: "w", name: "Weiß", col: "#ffffff", pro: true }, { k: "k", name: "Schwarz", col: "#1c1830", pro: true }
+    ];
+    const MAXD = 14;
+    // RYB-Wuerfel: so mischen sich Malfarben (Rot + Blau = Lila, Gelb + Blau = Gruen)
+    const C = [[1, 1, 1], [1, 0, 0], [1, 1, 0], [1, .5, 0], [.163, .373, .6], [.5, 0, .5], [0, .66, .2], [.2, .094, 0]];
+    function ryb(r, y, b) {
+      const out = [0, 0, 0];
+      for (let i = 0; i < 3; i++) {
+        const x0 = C[0][i] + (C[1][i] - C[0][i]) * r, x1 = C[2][i] + (C[3][i] - C[2][i]) * r;
+        const x2 = C[4][i] + (C[5][i] - C[4][i]) * r, x3 = C[6][i] + (C[7][i] - C[6][i]) * r;
+        const y0 = x0 + (x1 - x0) * y, y1 = x2 + (x3 - x2) * y; out[i] = y0 + (y1 - y0) * b;
+      }
+      return out;
+    }
+    function mix(d) {
+      const m = Math.max(d.r, d.y, d.b), t = d.r + d.y + d.b + d.w + d.k;
+      if (!t) return null;
+      const w = d.w / t, k = d.k / t;
+      let c;
+      if (!m) { const g = d.w / (d.w + d.k); c = [g, g, g]; }
+      else c = ryb(d.r / m, d.y / m, d.b / m).map(v => v * (1 - w - k) + w);
+      return c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255));
+    }
+    const css = c => c ? `rgb(${c[0]},${c[1]},${c[2]})` : "transparent";
+    function accuracy(a, b) {
+      const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2], rm = (a[0] + b[0]) / 2;
+      const d = Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db);
+      return Math.max(0, Math.min(100, 100 - d / 4.5));
+    }
+    // Farbnamen passend zum Farbton
+    const NAMES = {
+      rot: ["Feuerwehrauto", "Himbeerbonbon", "Ketchup", "Marienkäfer"], orange: ["Kürbissuppe", "Sonnenuntergang", "Mandarine", "Fuchsfell"],
+      gelb: ["Zitronenbrause", "Quietscheente", "Bienenpelz", "Butterblume"], gruen: ["Froschkönig", "Moosteppich", "Pfefferminz", "Drachenhaut", "Waldmeister"],
+      blau: ["Ozeantiefe", "Tintenfass", "Gletscher", "Blaubeere"], lila: ["Pflaumenmus", "Zauberumhang", "Brombeere", "Veilchen"],
+      rosa: ["Flamingo", "Zuckerwatte", "Kaugummi", "Lavendelfeld"], braun: ["Schlammpfütze", "Karamell", "Rostlaube", "Kakao", "Bärenfell"], dunkel: ["Mitternacht", "Gewitterwolke", "Rabenfeder"]
+    };
+    function nameFor(c) {
+      const [r, g, b] = c.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, sat = mx - mn;
+      let h = 0;
+      if (sat > 0) { h = mx === r ? ((g - b) / sat) % 6 : mx === g ? (b - r) / sat + 2 : (r - g) / sat + 4; h = (h * 60 + 360) % 360; }
+      let k;
+      if (mx < .22 || sat < .12) k = l > .6 ? "rosa" : "dunkel";
+      else if ((h < 50 || h > 330) && mx < .7 && l < .45) k = "braun";
+      else if (l > .7 && (h > 260 || h < 20)) k = "rosa";
+      else if (h < 15 || h >= 330) k = "rot"; else if (h < 42) k = "orange"; else if (h < 70) k = "gelb";
+      else if (h < 170) k = "gruen"; else if (h < 250) k = "blau"; else if (h < 300) k = "lila"; else k = "rosa";
+      const list = NAMES[k]; return list[Math.random() * list.length | 0];
+    }
+
+    const el = id => document.getElementById(id), ov = el("fm-ov"), btnPause = el("fm-pause");
+    let mode = store.get("farb_mode", "klassisch"); if (!MODES[mode]) mode = "klassisch";
+    let state = "menu", raf = null, lastT = 0;
+    let target, targetRecipe, drops, score, round, timeLeft, roundT, results, judged, lastKey = "";
+
+    function best() { return store.get("farb_best_" + mode, 0); }
+    function updateHud() {
+      el("fm-score").textContent = score || 0; el("fm-best").textContent = best();
+      if (MODES[mode].time) { el("fm-mid-label").textContent = "Zeit"; el("fm-mid").textContent = Math.ceil(Math.max(0, timeLeft || 0)) + " s"; }
+      else { el("fm-mid-label").textContent = "Farbe"; el("fm-mid").textContent = Math.min(round || 1, MODES[mode].rounds) + " / " + MODES[mode].rounds; }
+    }
+    function newTarget() {
+      const pro = MODES[mode].pro;
+      let d, key;
+      do {
+        key = null;
+        d = { r: Math.random() * 4 | 0, y: Math.random() * 4 | 0, b: Math.random() * 4 | 0, w: 0, k: 0 };
+        if (pro) { d.w = Math.random() < .6 ? 1 + (Math.random() * 3 | 0) : 0; d.k = Math.random() < .25 ? 1 : 0; }
+        // Meist nur zwei Grundfarben, sonst wird fast alles braun
+        if (d.r && d.y && d.b && Math.random() < .8) d[["r", "y", "b"][Math.random() * 3 | 0]] = 0;
+        const n = (d.r > 0) + (d.y > 0) + (d.b > 0);
+        if (n < (pro ? 1 : 2)) continue;
+        if (d.r + d.y + d.b + d.w + d.k > 9) continue;
+        key = mix(d).join(",");
+      } while (!key || key === lastKey);
+      lastKey = key; targetRecipe = d; target = mix(d);
+    }
+    function nextRound() {
+      round++; drops = { r: 0, y: 0, b: 0, w: 0, k: 0 }; judged = false; roundT = 0;
+      newTarget();
+      el("fm-target").style.background = css(target);
+      el("fm-tname").textContent = nameFor(target);
+      el("fm-result").innerHTML = "&nbsp;"; el("fm-result").className = "fm-result";
+      el("fm-done").textContent = "Fertig!";
+      el("fm-target").animate && el("fm-target").animate([{ transform: "scale(.4) rotate(-20deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 450, easing: "cubic-bezier(.3,1.6,.5,1)" });
+      renderMix(); updateHud();
+    }
+    function renderMix() {
+      const c = mix(drops), mixEl = el("fm-mix");
+      mixEl.style.background = c ? css(c) : "";
+      mixEl.classList.toggle("empty", !c);
+      const total = Object.values(drops).reduce((a, b) => a + b, 0);
+      el("fm-dots").innerHTML = TUBES.filter(t => drops[t.k]).map(t => `<span class="fm-count" style="--tc:${t.col}">${drops[t.k]}× ${t.name}</span>`).join("") || `<span class="fm-hint">Tipp auf die Tuben</span>`;
+      document.querySelectorAll("#fm-tubes .fm-tube").forEach(b => { b.disabled = judged || total >= MAXD || state !== "play"; });
+      el("fm-clear").disabled = judged || !total || state !== "play";
+      el("fm-done").disabled = state !== "play" || (!judged && !total);
+    }
+    function addDrop(k, btn) {
+      if (state !== "play" || judged) return;
+      const total = Object.values(drops).reduce((a, b) => a + b, 0); if (total >= MAXD) return;
+      drops[k]++;
+      const mixEl = el("fm-mix"), t = TUBES.find(t => t.k === k);
+      if (btn && document.body.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const a = btn.getBoundingClientRect(), b = mixEl.getBoundingClientRect();
+        const d = document.createElement("span"); d.className = "fm-drop"; d.style.background = t.col;
+        d.style.left = (a.left + a.width / 2 - 8) + "px"; d.style.top = (a.top - 4) + "px"; document.body.appendChild(d);
+        const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - a.top;
+        d.animate([{ transform: "translate(0,0) scale(1)" }, { transform: `translate(${dx * .5}px, ${dy * .5 - 60}px) scale(1.1)`, offset: .5 }, { transform: `translate(${dx}px, ${dy}px) scale(.6)` }],
+          { duration: 420, easing: "ease-in" }).onfinish = () => { d.remove(); renderMix(); mixEl.animate([{ transform: "scale(1)" }, { transform: "scale(1.1, .9)" }, { transform: "scale(.96, 1.04)" }, { transform: "scale(1)" }], { duration: 380 }); };
+        document.querySelectorAll("#fm-tubes .fm-tube").forEach(b2 => { b2.disabled = Object.values(drops).reduce((a, c) => a + c, 0) >= MAXD; });
+        el("fm-done").disabled = false; el("fm-clear").disabled = false;
+      } else renderMix();
+    }
+    function judge() {
+      if (state !== "play") return;
+      if (judged) { if (MODES[mode].rounds && round >= MODES[mode].rounds) return over(); return nextRound(); }
+      const c = mix(drops); if (!c) return;
+      judged = true;
+      const acc = accuracy(target, c), pct = Math.round(acc);
+      const speed = Math.max(0, Math.round(20 - roundT));
+      const perfect = pct >= 99;
+      const pts = pct < 40 ? 0 : pct + (pct >= 70 ? speed : 0) + (perfect ? 25 : 0);
+      score += pts; results.push(pct);
+      const stars = pct >= 95 ? 3 : pct >= 85 ? 2 : pct >= 70 ? 1 : 0;
+      if (MODES[mode].time && pct >= 90) timeLeft += 3;
+      const word = perfect ? "Perfekt!" : pct >= 90 ? "Super!" : pct >= 75 ? "Gut!" : pct >= 50 ? "Knapp daneben" : "Ganz anders";
+      const res = el("fm-result");
+      res.className = "fm-result show " + (stars >= 2 ? "good" : stars ? "ok" : "bad");
+      res.innerHTML = `<b>${pct} %</b> ${word} <span class="fm-stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</span> <small>+${pts}</small>`;
+      const rec = targetRecipe, parts = TUBES.filter(t => rec[t.k]).map(t => rec[t.k] + "× " + t.name).join(", ");
+      if (pct < 95) res.innerHTML += `<br><small>Lösung: ${parts}</small>`;
+      el("fm-done").textContent = MODES[mode].rounds && round >= MODES[mode].rounds ? "Ergebnis" : "Weiter →";
+      const board = el("fm-board");
+      if (stars === 0) { board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake"); }
+      renderMix(); updateHud();
+    }
+    function loop(t) {
+      const dt = Math.min(.1, (t - lastT) / 1000); lastT = t;
+      if (state === "play") {
+        if (!judged) roundT += dt;
+        if (MODES[mode].time) {
+          const before = Math.ceil(timeLeft); timeLeft -= dt;
+          if (Math.ceil(timeLeft) !== before) updateHud();
+          if (timeLeft <= 0) { timeLeft = 0; updateHud(); over(); }
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    }
+
+    // ---------- Aufbau ----------
+    function buildTubes() {
+      el("fm-tubes").innerHTML = TUBES.filter(t => !t.pro || MODES[mode].pro).map(t =>
+        `<button class="fm-tube" data-k="${t.k}" style="--tc:${t.col}" aria-label="Ein Tropfen ${t.name}"><span class="fm-cap"></span><span class="fm-body"></span><small>${t.name}</small></button>`).join("");
+      el("fm-tubes").querySelectorAll(".fm-tube").forEach(b => b.addEventListener("click", () => addDrop(b.dataset.k, b)));
+    }
+    el("fm-clear").addEventListener("click", () => { if (state !== "play" || judged) return; drops = { r: 0, y: 0, b: 0, w: 0, k: 0 }; renderMix(); });
+    el("fm-done").addEventListener("click", judge);
+    document.addEventListener("keydown", e => {
+      if (el("screen-farb").hidden) return;
+      if (e.key === " " && (state === "play" || state === "pause")) { e.preventDefault(); pause(); return; }
+      if (state !== "play") return;
+      const map = { "1": "r", "2": "y", "3": "b", "4": "w", "5": "k", r: "r", g: "y", b: "b", w: "w", s: "k" };
+      const k = map[e.key.toLowerCase()];
+      if (k) { const btn = el("fm-tubes").querySelector(`[data-k="${k}"]`); if (btn && !btn.disabled) addDrop(k, btn); }
+      else if (e.key === "Enter") { e.preventDefault(); judge(); }
+      else if (e.key === "Backspace") { e.preventDefault(); el("fm-clear").click(); }
+    });
+
+    // ---------- Menues ----------
+    function chips(obj, current, key) {
+      return Object.keys(obj).map(k => `<button class="chip" data-${key}="${k}" aria-pressed="${k === current}">${obj[k].name}</button>`).join("");
+    }
+    function prepare() {
+      score = 0; round = 0; results = []; timeLeft = MODES[mode].time || 0; lastKey = "";
+      buildTubes(); nextRound();
+    }
+    function start() { prepare(); state = "play"; ov.hidden = true; btnPause.textContent = "Pause"; lastT = performance.now(); renderMix(); }
+    function pause() {
+      if (state === "play") { state = "pause"; btnPause.textContent = "Weiter"; renderMix(); panelPause(); }
+      else if (state === "pause") resume();
+    }
+    function resume() { state = "play"; ov.hidden = true; btnPause.textContent = "Pause"; lastT = performance.now(); renderMix(); }
+    function over() {
+      state = "over"; renderMix();
+      const isRecord = score > best(); if (isRecord) store.set("farb_best_" + mode, score);
+      updateHud(); ov.hidden = false;
+      const avg = results.length ? Math.round(results.reduce((a, b) => a + b, 0) / results.length) : 0;
+      const title = MODES[mode].time ? "Zeit ist um" : avg >= 85 ? "Farben geschafft!" : "Alle Farben gemischt";
+      ov.innerHTML = `<div class="panel"><h3>${title}</h3><p class="big-score">${score}</p>
+        <p style="margin:0;color:var(--muted)">${isRecord && score > 0 ? "Neuer Rekord im Modus " + MODES[mode].name + "!" : "Rekord: " + best()}<br>${results.length} Farben, im Schnitt ${avg} % genau</p>
+        <div class="row"><button class="btn-big" id="fm-again">Nochmal</button></div>
+        <div class="row"><button class="btn-ghost" id="fm-menu">Modus wählen</button></div></div>`;
+      el("fm-again").onclick = start; el("fm-menu").onclick = panelMenu; el("fm-again").focus();
+    }
+    function panelMenu() {
+      state = "menu"; btnPause.textContent = "Pause"; prepare(); renderMix();
+      ov.hidden = false;
+      ov.innerHTML = `<div class="panel"><h3>Farbmischer</h3>
+        <p class="chip-desc" style="justify-self:center;text-align:center;margin:0">Misch die Zielfarbe aus Farbtropfen nach. Wie im Malkasten: <b style="color:#ff6b6b">Rot</b> und <b style="color:#5b8def">Blau</b> gibt Lila, <b style="color:#ffd21f">Gelb</b> und <b style="color:#5b8def">Blau</b> gibt Grün.</p>
+        <span class="opt-label">Modus</span>
+        <div class="chips">${chips(MODES, mode, "fmode")}</div>
+        <p class="chip-desc" id="fm-mode-desc">${MODES[mode].desc}</p>
+        <button class="btn-big" id="fm-start">Start</button>
+      </div>`;
+      ov.querySelectorAll("[data-fmode]").forEach(b => b.onclick = () => {
+        mode = b.dataset.fmode; store.set("farb_mode", mode);
+        ov.querySelectorAll("[data-fmode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+        el("fm-mode-desc").textContent = MODES[mode].desc; prepare(); renderMix();
+      });
+      el("fm-start").onclick = start;
+    }
+    function panelPause() {
+      ov.hidden = false;
+      ov.innerHTML = `<div class="panel"><h3>Pause</h3>
+        <div class="row"><button class="btn-big" id="fm-resume">Weiter</button></div>
+        <div class="row"><button class="btn-ghost" id="fm-quit">Aufhören</button></div></div>`;
+      el("fm-resume").onclick = resume; el("fm-quit").onclick = panelMenu;
+    }
+    btnPause.addEventListener("click", () => { if (state === "play" || state === "pause") pause(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && state === "play") pause(); });
+
+    return {
+      enter() {
+        if (state !== "pause") panelMenu();
+        cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop);
+      },
+      leave() {
+        cancelAnimationFrame(raf); raf = null;
+        if (state === "play") { state = "pause"; btnPause.textContent = "Weiter"; panelPause(); }
+      },
+      _dbg() { return { state, target, targetRecipe, drops, score, round, judged, timeLeft }; }
+    };
+  })();
+  window.__farb = Farb;
+
 
 
   // ---------- Klick-Effekte ----------
