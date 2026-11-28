@@ -94,13 +94,68 @@ h2 { font-family: var(--display); font-size: clamp(26px, 6vw, 38px); margin: 0 0
 .hud .stat small { display: block; font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
 .board { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; max-width: 100%; }
 canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-3), 0 20px 50px rgba(0,0,0,.4); max-width: 100%; }
+/* Overlay bleibt genau so gross wie das Spielfeld und scrollt innen, statt die Seite zu verlaengern */
 .overlay {
-  position: absolute; inset: 0 0 auto 0; min-height: 100%; border-radius: 16px; display: grid; place-items: center; text-align: center;
-  background: rgba(21,17,46,.86); backdrop-filter: blur(3px); padding: 14px; place-items: center;
+  position: absolute; inset: 0; border-radius: 16px; display: flex; text-align: center;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255,79,121,.22), transparent 60%),
+    radial-gradient(120% 70% at 50% 100%, rgba(45,226,197,.16), transparent 60%),
+    rgba(21,17,46,.78);
+  backdrop-filter: blur(6px) saturate(1.2); -webkit-backdrop-filter: blur(6px) saturate(1.2);
+  padding: 12px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  animation: ovIn .25s ease-out;
 }
-.panel { display: grid; gap: 14px; justify-items: center; width: 100%; max-width: 380px; }
-.panel h3 { font-family: var(--display); font-size: clamp(24px, 7vw, 34px); margin: 0; font-weight: 400; }
-.panel .big-score { font-family: var(--display); font-size: 48px; color: var(--sun); margin: 0; }
+@keyframes ovIn { from { opacity: 0; backdrop-filter: blur(0); } to { opacity: 1; } }
+.panel {
+  margin: auto; display: grid; gap: 14px; justify-items: center; width: 100%; max-width: 380px;
+  position: relative; padding: 22px 18px; border-radius: 22px;
+  background: linear-gradient(160deg, rgba(46,37,96,.92), rgba(33,26,69,.92));
+  border: 2px solid rgba(169,159,214,.22);
+  box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  animation: panelIn .45s cubic-bezier(.25,1.5,.45,1) backwards;
+}
+.panel::before {
+  content: ""; position: absolute; left: 22%; right: 22%; top: -2px; height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--coral), var(--sun), var(--mint));
+}
+@keyframes panelIn { from { opacity: 0; transform: translateY(24px) scale(.85); } to { opacity: 1; transform: none; } }
+.panel > * { animation: itemIn .38s cubic-bezier(.3,1.4,.5,1) backwards; }
+.panel > :nth-child(1) { animation-delay: .08s; } .panel > :nth-child(2) { animation-delay: .13s; }
+.panel > :nth-child(3) { animation-delay: .18s; } .panel > :nth-child(4) { animation-delay: .23s; }
+.panel > :nth-child(5) { animation-delay: .28s; } .panel > :nth-child(6) { animation-delay: .33s; }
+.panel > :nth-child(7) { animation-delay: .38s; } .panel > :nth-child(n+8) { animation-delay: .42s; }
+@keyframes itemIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.panel h3 { font-family: var(--display); font-size: clamp(24px, 7vw, 34px); margin: 0; font-weight: 400; text-wrap: balance; text-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.panel .big-score {
+  font-family: var(--display); font-size: 48px; color: var(--sun); margin: 0; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 24px rgba(255,210,63,.45), 0 4px 0 rgba(0,0,0,.25);
+}
+.panel .big-score.counting { animation: none; }
+.panel .big-score.landed { animation: scoreLand .4s cubic-bezier(.3,1.8,.5,1); }
+@keyframes scoreLand { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.star { display: inline-block; animation: starPop .5s cubic-bezier(.3,1.8,.5,1) both; }
+.star.on { color: var(--sun); text-shadow: 0 0 18px rgba(255,210,63,.7); }
+.star.off { color: var(--night-3); }
+@keyframes starPop { from { transform: scale(0) rotate(-120deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.record-tag {
+  position: absolute; top: -14px; right: -6px; transform: rotate(8deg);
+  font-family: var(--display); font-size: 13px; letter-spacing: .04em; color: var(--night);
+  background: var(--sun); padding: 6px 10px; border-radius: 10px; box-shadow: 0 4px 0 #c99a12;
+  animation: tagIn .6s cubic-bezier(.3,1.8,.5,1) .5s both, tagWiggle 1.6s ease-in-out 1.2s infinite;
+}
+@keyframes tagIn { from { transform: rotate(40deg) scale(0); } to { transform: rotate(8deg) scale(1); } }
+@keyframes tagWiggle { 50% { transform: rotate(-4deg) scale(1.08); } }
+.panel.is-win { border-color: rgba(255,210,63,.55); box-shadow: 0 0 0 4px rgba(255,210,63,.12), 0 18px 40px rgba(0,0,0,.45); }
+.panel.is-pause h3 { animation: itemIn .38s backwards, breathe 2.4s ease-in-out .5s infinite; }
+@keyframes breathe { 50% { opacity: .55; } }
+.panel .btn-big { animation: itemIn .38s cubic-bezier(.3,1.4,.5,1) .3s backwards, glow 2s ease-in-out .8s infinite; }
+@keyframes glow { 50% { box-shadow: 0 6px 0 #b8264d, 0 0 26px rgba(255,79,121,.55); } }
+.board.shake { animation: shake .45s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake { 15%, 55% { transform: translateX(-7px) rotate(-.6deg); } 35%, 75% { transform: translateX(7px) rotate(.6deg); } 90% { transform: translateX(-2px); } }
+.confetti { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; z-index: 5; }
+.hud .stat span { display: inline-block; }
+.hud .stat span.bump { animation: bump .3s cubic-bezier(.3,1.8,.5,1); }
+@keyframes bump { 40% { transform: scale(1.28); color: var(--sun); } }
 .opt-label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; justify-self: start; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .chip { flex: 1 1 auto; background: var(--night-2); border: 2px solid var(--night-3); border-radius: 12px; padding: 9px 12px; font-weight: 600; font-size: 15px; }
@@ -110,7 +165,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
 .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .panel .btn-big { padding: 14px 34px; font-size: 20px; }
 @media (max-height: 820px), (max-width: 420px) {
-  .panel { gap: 9px; }
+  .panel { gap: 9px; padding: 16px 12px; }
   .panel h3 { font-size: 22px; }
   .chip { padding: 7px 9px; font-size: 14px; }
   .chip-desc { font-size: 12px; margin: -4px 0 0; }
@@ -119,7 +174,18 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
 }
 .screen:not([hidden]) { animation: screenIn .28s ease-out; }
 @keyframes screenIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .screen:not([hidden]) { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .screen:not([hidden]), .overlay, .panel, .panel > *, .panel .btn-big, .star, .record-tag, .board.shake, .hud .stat span.bump, .grid .card, .card .art svg { animation: none !important; }
+}
+/* Spielekarten fliegen nacheinander rein, Bildchen huepfen beim Drueberfahren */
+#screen-spiele:not([hidden]) .grid .card { animation: cardIn .5s cubic-bezier(.3,1.4,.5,1) backwards; animation-delay: calc(.05s + var(--n, 0) * .06s); }
+@keyframes cardIn { from { opacity: 0; transform: translateY(26px) scale(.92); } to { opacity: 1; transform: none; } }
+.card .art { position: relative; }
+.card .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); transform: translateX(-120%); }
+.card[data-ready="1"]:hover .art::after { transition: transform .6s ease; transform: translateX(120%); }
+.card[data-ready="1"]:hover .art svg { animation: artHop .5s cubic-bezier(.3,1.8,.5,1); }
+@keyframes artHop { 40% { transform: translateY(-6px) scale(1.08) rotate(-4deg); } }
+@media (max-height: 700px) { .screen { padding-block: 12px 28px; } .topbar { margin-bottom: 12px; } }
 .controls-hint { color: var(--muted); font-size: 14px; text-align: center; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .logo { animation: none; } .card, .btn-big { transition: none; } }
 
@@ -375,8 +441,8 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
       art: '<path d="M14 34 Q35 10 56 34 Z" fill="#15112e"/><rect x="12" y="37" width="46" height="7" rx="3.5" fill="#15112e" opacity=".75"/><rect x="14" y="47" width="42" height="9" rx="4" fill="#15112e"/><circle cx="28" cy="25" r="1.8" fill="#ff9a3d"/><circle cx="40" cy="23" r="1.8" fill="#ff9a3d"/>' }
   ];
   const grid = document.getElementById("game-grid");
-  grid.innerHTML = games.map(g => `
-    <button class="card" style="--c:${g.color}" data-ready="${g.ready ? 1 : 0}" data-id="${g.id}" ${g.ready ? "" : 'aria-disabled="true"'}>
+  grid.innerHTML = games.map((g, i) => `
+    <button class="card" style="--c:${g.color};--n:${i}" data-ready="${g.ready ? 1 : 0}" data-id="${g.id}" ${g.ready ? "" : 'aria-disabled="true"'}>
       <span class="badge ${g.ready ? "play" : ""}">${g.ready ? "Spielen" : "Bald"}</span>
       <div class="art"><svg viewBox="0 0 70 70" aria-hidden="true">${g.art}</svg></div>
       <h3>${g.name}</h3>
@@ -1893,7 +1959,7 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     }
     function resize() {
       const wrap = document.querySelector("#screen-imbiss .game-wrap");
-      const w = Math.min(wrap.clientWidth || 400, 480), h = Math.max(420, window.innerHeight - 200);
+      const w = Math.min(wrap.clientWidth || 400, 480), h = Math.max(380, window.innerHeight - 230);
       W = Math.floor(Math.min(w, h / 1.58)); H = Math.round(W * 1.58);
       const dpr = DPR();
       cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
@@ -2447,6 +2513,93 @@ canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px var(--night-
     });
     const lb = document.getElementById("logo-btn"), logo = lb.querySelector(".logo");
     lb.addEventListener("click", () => { logo.classList.remove("intro", "spin"); void logo.getBoundingClientRect(); logo.classList.add("spin"); });
+  })();
+
+  // ---------- Overlay-Effekte (gelten fuer alle Spiele) ----------
+  // Beobachtet die Overlays: zaehlt Punkte hoch, laesst Sterne ploppen,
+  // wirft Konfetti bei Rekord oder Sieg und schuettelt das Feld bei einer Niederlage.
+  (function () {
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const WIN = /geschafft|gewonnen|erobert|leer!/i;
+    const LOSS = /Game Over|Autsch|Erwischt|verpasst|Keine|Zeit ist um/i;
+    const CONF = ["#ff4f79", "#2de2c5", "#ffd23f", "#8f7bff", "#ff9a3d", "#5ed36b"];
+
+    function countUp(elS) {
+      const m = elS.textContent.match(/^(\D*?)(\d+(?:,\d+)?)(.*)$/);
+      if (!m) return;
+      const [, pre, num, post] = m, dec = (num.split(",")[1] || "").length;
+      const target = parseFloat(num.replace(",", "."));
+      if (!(target > 0)) return;
+      const dur = Math.min(1100, 450 + target * 25), t0 = performance.now();
+      elS.classList.add("counting");
+      (function step(t) {
+        if (!elS.isConnected) return;
+        const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        elS.textContent = pre + (target * e).toFixed(dec).replace(".", ",") + post;
+        if (k < 1) requestAnimationFrame(step);
+        else { elS.textContent = pre + num + post; elS.classList.remove("counting"); elS.classList.add("landed"); }
+      })(t0);
+    }
+    function stars(elS) {
+      if (!/^[★☆]+$/.test(elS.textContent.trim())) return false;
+      elS.innerHTML = [...elS.textContent.trim()].map((c, i) =>
+        `<span class="star ${c === "★" ? "on" : "off"}" style="animation-delay:${.35 + i * .22}s">${c}</span>`).join("");
+      return true;
+    }
+    function confetti(board, n) {
+      const layer = document.createElement("div");
+      layer.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:16px;z-index:6";
+      board.appendChild(layer);
+      const H = board.clientHeight, W = board.clientWidth;
+      let left = n;
+      for (let i = 0; i < n; i++) {
+        const c = document.createElement("span"); c.className = "confetti";
+        c.style.left = Math.random() * W + "px"; c.style.background = CONF[i % CONF.length];
+        if (i % 3 === 0) c.style.borderRadius = "50%";
+        layer.appendChild(c);
+        const drift = (Math.random() - .5) * 120, rot = (Math.random() - .5) * 900;
+        c.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+                   { transform: `translate(${drift}px, ${H + 30}px) rotate(${rot}deg)`, opacity: .9 }],
+                  { duration: 1400 + Math.random() * 1200, delay: Math.random() * 500, easing: "cubic-bezier(.25,.6,.5,1)", fill: "backwards" })
+          .onfinish = () => { c.remove(); if (--left === 0) layer.remove(); };
+      }
+    }
+    function enhance(ov) {
+      const panel = ov.querySelector(".panel"); if (!panel) return;
+      ov.scrollTop = 0;
+      const title = (panel.querySelector("h3") || {}).textContent || "";
+      const text = panel.textContent;
+      const score = panel.querySelector(".big-score");
+      if (title === "Pause") panel.classList.add("is-pause");
+      if (!score) return;
+      const record = /Neuer Rekord/.test(text), win = WIN.test(title);
+      if (record) { const t = document.createElement("span"); t.className = "record-tag"; t.textContent = "Rekord!"; panel.appendChild(t); }
+      if (win || record) panel.classList.add("is-win");
+      if (reduce) return;
+      if (!stars(score)) countUp(score);
+      const board = ov.parentElement;
+      if ((win || record) && board.animate) confetti(board, record ? 60 : 36);
+      else if (LOSS.test(title)) { board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake"); }
+    }
+    document.querySelectorAll(".overlay").forEach(ov => {
+      new MutationObserver(muts => {
+        if (muts.some(m => m.type === "childList")) enhance(ov);
+        // Spiel startet oder geht weiter: Seite nach oben, damit Knoepfe und Spielfeld zu sehen sind
+        if (muts.some(m => m.type === "attributes") && ov.hidden && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      }).observe(ov, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+      ov.parentElement.addEventListener("animationend", e => { if (e.animationName === "shake") e.currentTarget.classList.remove("shake"); });
+    });
+
+    // Punktestand huepft kurz, wenn er steigt
+    if (!reduce) document.querySelectorAll(".hud .stat:first-child span").forEach(sp => {
+      let last = parseFloat(sp.textContent.replace(",", ".").replace(/[^\d.]/g, "")) || 0;
+      new MutationObserver(() => {
+        const v = parseFloat(sp.textContent.replace(",", ".").replace(/[^\d.]/g, "")) || 0;
+        if (v > last && !sp.classList.contains("bump")) { sp.classList.add("bump"); }
+        last = v;
+      }).observe(sp, { childList: true, characterData: true, subtree: true });
+      sp.addEventListener("animationend", () => sp.classList.remove("bump"));
+    });
   })();
 
   show(location.hash.slice(1) || "start");
